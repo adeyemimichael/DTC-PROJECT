@@ -4,18 +4,10 @@ import React, { useState, useRef, useEffect } from "react";
 import Image from "next/image";
 import { useProfile, usePassportUpload } from "@/hooks";
 import { getSignedUrl } from "@/lib/utils/storage";
+import { useUserSettingsModals } from "@/context/UserSettingsModalsContext";
 import toast from "react-hot-toast";
 import {
-  Calendar,
-  Lock,
   Upload,
-  X,
-  AlertCircle,
-  CheckCircle2,
-  Trash2,
-  ShieldAlert,
-  Eye,
-  EyeOff,
   Loader2,
 } from "lucide-react";
 
@@ -28,6 +20,9 @@ export default function PatientSettingsPage() {
   } = useProfile();
   const { uploadPassport, isUploading: isUploadingPassport } =
     usePassportUpload();
+
+  const { openChangePasswordModal, openDeleteAccountModal } =
+    useUserSettingsModals();
 
   const [isSavingAccount, setIsSavingAccount] = useState(false);
   const [isSavingEmergency, setIsSavingEmergency] = useState(false);
@@ -169,80 +164,6 @@ export default function PatientSettingsPage() {
     } else {
       toast.error(res.error || "Failed to save emergency contact");
     }
-  };
-
-  // 3. Password Modal State
-  const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
-  const [passwordForm, setPasswordForm] = useState({
-    currentPassword: "",
-    newPassword: "",
-    confirmPassword: "",
-  });
-  const [showCurrentPassword, setShowCurrentPassword] = useState(false);
-  const [showNewPassword, setShowNewPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [isUpdatingPassword, setIsUpdatingPassword] = useState(false);
-
-  const handleSavePassword = async (e: React.FormEvent) => {
-    e.preventDefault();
-
-    if (!passwordForm.currentPassword || !passwordForm.newPassword) {
-      toast.error("Please fill in all required password fields");
-      return;
-    }
-
-    if (passwordForm.newPassword !== passwordForm.confirmPassword) {
-      toast.error("New passwords do not match");
-      return;
-    }
-
-    setIsUpdatingPassword(true);
-
-    try {
-      const response = await fetch("/api/auth/reset-password", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          current_password: passwordForm.currentPassword,
-          password: passwordForm.newPassword,
-        }),
-      });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        toast.error(data.error || "Failed to update password");
-        return;
-      }
-
-      toast.success("Password changed successfully!");
-      setIsPasswordModalOpen(false);
-      setPasswordForm({
-        currentPassword: "",
-        newPassword: "",
-        confirmPassword: "",
-      });
-    } catch (error) {
-      toast.error("Something went wrong. Please try again.");
-    } finally {
-      setIsUpdatingPassword(false);
-    }
-  };
-
-  // 4. Delete Account Modal State
-  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
-  const [deleteConfirmText, setDeleteConfirmText] = useState("");
-
-  const handleDeleteAccount = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (deleteConfirmText.toLowerCase() !== "delete") {
-      toast.error('Please type "DELETE" to confirm account removal');
-      return;
-    }
-    toast.success("Account deletion request submitted.");
-    setIsDeleteModalOpen(false);
   };
 
   return (
@@ -495,7 +416,7 @@ export default function PatientSettingsPage() {
         <div>
           <button
             type="button"
-            onClick={() => setIsPasswordModalOpen(true)}
+            onClick={openChangePasswordModal}
             className="bg-[#eef4ff] hover:bg-[#e2edff] text-[#0149ff] font-semibold text-xs md:text-sm px-5 py-2.5 rounded-xl transition-colors cursor-pointer"
           >
             Change Password
@@ -603,7 +524,7 @@ export default function PatientSettingsPage() {
         <div>
           <button
             type="button"
-            onClick={() => setIsDeleteModalOpen(true)}
+            onClick={openDeleteAccountModal}
             className="border border-rose-300 hover:border-rose-400 text-[#f80400] hover:bg-rose-50 font-semibold text-xs md:text-sm px-5 py-2.5 rounded-xl transition-colors cursor-pointer"
           >
             Delete Account

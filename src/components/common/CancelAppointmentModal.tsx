@@ -10,6 +10,12 @@ interface CancelAppointmentModalProps {
   appointment: AppointmentData | null;
   onCancel: (id: string, reason: string) => Promise<{ success: boolean }>;
   onAppointmentUpdated?: () => void;
+  /** When false the reason field is optional (user-side cancel). Defaults to true. */
+  requireReason?: boolean;
+  /** Label for the primary entity shown in the summary. Defaults to "Patient". */
+  entityLabel?: string;
+  /** Warning banner text. Defaults to the doctor-side message. */
+  warningText?: string;
 }
 
 export function CancelAppointmentModal({
@@ -18,6 +24,9 @@ export function CancelAppointmentModal({
   appointment,
   onCancel,
   onAppointmentUpdated,
+  requireReason = true,
+  entityLabel = 'Patient',
+  warningText = 'Cancelling this confirmed appointment will notify the patient and cancel the consultation.',
 }: CancelAppointmentModalProps) {
   const [reason, setReason] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -33,7 +42,7 @@ export function CancelAppointmentModal({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!reason.trim()) return;
+    if (requireReason && !reason.trim()) return;
     setIsSubmitting(true);
     const result = await onCancel(appointment!.id, reason.trim());
     setIsSubmitting(false);
@@ -68,14 +77,14 @@ export function CancelAppointmentModal({
           <div className="bg-rose-50 border border-rose-200 rounded-2xl p-4 flex items-start gap-3">
             <AlertTriangle className="h-5 w-5 text-rose-600 shrink-0 mt-0.5" />
             <p className="text-sm text-rose-900 font-medium leading-relaxed">
-              Cancelling this confirmed appointment will notify the patient and cancel the consultation.
+              {warningText}
             </p>
           </div>
 
           {/* Appointment summary */}
           <div className="bg-[#f4f4f5] rounded-2xl p-4 space-y-1.5 text-sm">
             <div className="flex justify-between">
-              <span className="text-gray-500">Patient</span>
+              <span className="text-gray-500">{entityLabel}</span>
               <span className="font-semibold text-gray-900">{appointment.patientName}</span>
             </div>
             <div className="flex justify-between">
@@ -91,10 +100,14 @@ export function CancelAppointmentModal({
           {/* Reason textarea */}
           <div className="space-y-2">
             <label className="block text-sm font-semibold text-gray-900">
-              Reason for Cancellation <span className="text-rose-600">*</span>
+              Reason for Cancellation{' '}
+              {requireReason && <span className="text-rose-600">*</span>}
+              {!requireReason && (
+                <span className="text-gray-400 font-normal">(optional)</span>
+              )}
             </label>
             <textarea
-              required
+              required={requireReason}
               rows={4}
               maxLength={400}
               value={reason}
@@ -119,7 +132,7 @@ export function CancelAppointmentModal({
             </button>
             <button
               type="submit"
-              disabled={isSubmitting || !reason.trim()}
+              disabled={isSubmitting || (requireReason && !reason.trim())}
               className="flex-1 py-3.5 rounded-2xl bg-rose-600 text-white font-semibold text-sm hover:bg-rose-700 transition-all cursor-pointer flex items-center justify-center gap-2 disabled:opacity-60 shadow-md"
             >
               {isSubmitting

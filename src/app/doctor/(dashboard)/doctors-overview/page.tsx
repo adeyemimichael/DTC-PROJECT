@@ -8,8 +8,6 @@ import {
   Calendar,
   Clock,
   Loader2,
-  CheckCircle2,
-  AlertCircle,
   Video,
   ChevronRight,
   ArrowRight,
@@ -20,8 +18,7 @@ import { useProfile, usePatients, useAppointments } from "@/hooks";
 import type { Appointment } from "@/lib/types/appointment";
 import { Button } from "@/components/ui";
 import { useRouter } from "next/navigation";
-import { useApproveModal } from "@/context/ApproveModalContext";
-import { DeclineAppointmentModal } from "@/components/common/DeclineAppointmentModal";
+import { useAppointmentModals } from "@/context/AppointmentModalsContext";
 import type { AppointmentData } from "@/components/common/AppointmentDetailsModal";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -94,7 +91,7 @@ function statusDot(status: string): string {
 
 export default function DoctorsOverviewPage() {
   const { profile } = useProfile();
-  const openApproveModal = useApproveModal();
+  const { openApproveModal, openDeclineModal } = useAppointmentModals();
   const {
     patients,
     isLoadingPatients,
@@ -107,19 +104,7 @@ export default function DoctorsOverviewPage() {
     fetchAppointments,
     approveAppointment,
     declineAppointment,
-    patchAppointment,
   } = useAppointments({ autoFetch: true });
-
-  const [selectedAppointmentForDecline, setSelectedAppointmentForDecline] =
-    useState<AppointmentData | null>(null);
-  const [isDeclineOpen, setIsDeclineOpen] = useState(false);
-
-  const [actionLoading, setActionLoading] = useState<string | null>(null);
-  const [actionFeedback, setActionFeedback] = useState<{
-    id: string;
-    type: "success" | "error";
-    message: string;
-  } | null>(null);
 
   const router = useRouter();
 
@@ -260,17 +245,16 @@ export default function DoctorsOverviewPage() {
   };
 
   const handleOpenDecline = (req: Appointment) => {
-    setSelectedAppointmentForDecline(toAppointmentData(req));
-    setIsDeclineOpen(true);
-  };
-
-  const handleDeclineConfirm = async (id: string, reason: string) => {
-    const result = await declineAppointment(id, reason);
-    if (result.success) {
-      setIsDeclineOpen(false);
-      await fetchAppointments();
-    }
-    return result;
+    const appointmentData = toAppointmentData(req);
+    openDeclineModal(
+      appointmentData,
+      async (id, reason) => {
+        const result = await declineAppointment(id, reason);
+        if (result.success) await fetchAppointments();
+        return result;
+      },
+      fetchAppointments,
+    );
   };
 
   const isLoading = isLoadingAppointments || isLoadingPatients;
@@ -564,11 +548,6 @@ export default function DoctorsOverviewPage() {
               {pendingRequests.map((req) => {
                 const name = getPatientDisplayName(req);
                 const serviceName = req.services?.name ?? "Consultation";
-                const feedback =
-                  actionFeedback?.id === req.id ? actionFeedback : null;
-                const isApproving = actionLoading === `confirmed-${req.id}`;
-                const isDeclining = actionLoading === `declined-${req.id}`;
-                const isBusy = isApproving || isDeclining;
 
                 return (
                   <div
@@ -602,24 +581,6 @@ export default function DoctorsOverviewPage() {
                       </p>
                     )}
 
-                    {/* Feedback */}
-                    {feedback && (
-                      <div
-                        className={`flex items-center gap-2 text-xs font-semibold px-3 py-2 rounded-lg ${
-                          feedback.type === "success"
-                            ? "bg-emerald-50 text-emerald-700"
-                            : "bg-red-50 text-red-600"
-                        }`}
-                      >
-                        {feedback.type === "success" ? (
-                          <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                        ) : (
-                          <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                        )}
-                        {feedback.message}
-                      </div>
-                    )}
-
                     {/* Actions */}
                     <div className="flex items-center gap-3 pt-1">
                       <Button
@@ -642,15 +603,6 @@ export default function DoctorsOverviewPage() {
           )}
         </div>
       </div>
-
-      {/* Modals */}
-      <DeclineAppointmentModal
-        isOpen={isDeclineOpen}
-        onClose={() => setIsDeclineOpen(false)}
-        appointment={selectedAppointmentForDecline}
-        onDecline={handleDeclineConfirm}
-        onAppointmentUpdated={fetchAppointments}
-      />
     </div>
   );
 }

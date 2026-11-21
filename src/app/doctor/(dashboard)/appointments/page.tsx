@@ -6,13 +6,8 @@ import { Calendar, Search, X, FileText, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui";
 import { useProfile } from "@/hooks";
 import { useAppointments } from "@/hooks/useAppointments";
-import { useApproveModal } from "@/context/ApproveModalContext";
+import { useAppointmentModals } from "@/context/AppointmentModalsContext";
 import { AppointmentDetailsModal } from "@/components/common/AppointmentDetailsModal";
-import { DeclineAppointmentModal } from "@/components/common/DeclineAppointmentModal";
-import { CancelAppointmentModal } from "@/components/common/CancelAppointmentModal";
-import { RescheduleAppointmentModal } from "@/components/common/RescheduleAppointmentModal";
-import { CompleteAppointmentModal } from "@/components/common/CompleteAppointmentModal";
-import { NoShowModal } from "@/components/common/NoShowModal";
 import type { AppointmentData } from "@/components/common/AppointmentDetailsModal";
 import type { Appointment } from "@/lib/types/appointment";
 
@@ -113,7 +108,14 @@ function toDisplayData(apt: Appointment): AppointmentData {
 
 export default function DoctorAppointmentsPage() {
   const { profile } = useProfile();
-  const openApproveModal = useApproveModal();
+  const {
+    openApproveModal,
+    openDeclineModal,
+    openCancelModal,
+    openRescheduleModal,
+    openCompleteModal,
+    openNoShowModal,
+  } = useAppointmentModals();
   const {
     appointments: rawAppointments,
     isLoading,
@@ -132,15 +134,11 @@ export default function DoctorAppointmentsPage() {
     "all" | "pending" | "upcoming" | "completed" | "cancelled"
   >("all");
 
-  // Shared appointment selection — one piece of state drives all four modals
+  // Only the details modal is managed locally — the six action modals are
+  // opened via the context and rendered once at the layout level.
   const [selectedDisplay, setSelectedDisplay] =
     useState<AppointmentData | null>(null);
   const [isDetailsOpen, setIsDetailsOpen] = useState(false);
-  const [isDeclineOpen, setIsDeclineOpen] = useState(false);
-  const [isCancelOpen, setIsCancelOpen] = useState(false);
-  const [isRescheduleOpen, setIsRescheduleOpen] = useState(false);
-  const [isCompleteOpen, setIsCompleteOpen] = useState(false);
-  const [isNoShowOpen, setIsNoShowOpen] = useState(false);
 
   const appointments = useMemo(
     () => rawAppointments.map(toDisplayData),
@@ -152,7 +150,8 @@ export default function DoctorAppointmentsPage() {
     setIsDetailsOpen(true);
   }
 
-  // These close the details modal first, then open the target modal
+  // These close the details modal first, then open the target action modal
+  // via the shared context (rendered once at the layout level).
   function openApprove(item?: AppointmentData) {
     const target = item ?? selectedDisplay;
     if (!target) return;
@@ -161,78 +160,58 @@ export default function DoctorAppointmentsPage() {
   }
 
   function openDecline(item?: AppointmentData) {
-    if (item) setSelectedDisplay(item);
+    const target = item ?? selectedDisplay;
+    if (!target) return;
     setIsDetailsOpen(false);
-    setIsDeclineOpen(true);
+    openDeclineModal(target, handleDecline, fetchAppointments);
   }
 
   function openCancel(item?: AppointmentData) {
-    if (item) setSelectedDisplay(item);
+    const target = item ?? selectedDisplay;
+    if (!target) return;
     setIsDetailsOpen(false);
-    setIsCancelOpen(true);
+    openCancelModal(target, handleCancel, fetchAppointments);
   }
 
   function openReschedule(item?: AppointmentData) {
-    if (item) setSelectedDisplay(item);
+    const target = item ?? selectedDisplay;
+    if (!target) return;
     setIsDetailsOpen(false);
-    setIsRescheduleOpen(true);
+    openRescheduleModal(target, handleReschedule, fetchAppointments);
   }
 
   function openComplete(item?: AppointmentData) {
-    if (item) setSelectedDisplay(item);
+    const target = item ?? selectedDisplay;
+    if (!target) return;
     setIsDetailsOpen(false);
-    setIsCompleteOpen(true);
+    openCompleteModal(target, handleComplete, fetchAppointments);
   }
 
   function openNoShow(item?: AppointmentData) {
-    if (item) setSelectedDisplay(item);
+    const target = item ?? selectedDisplay;
+    if (!target) return;
     setIsDetailsOpen(false);
-    setIsNoShowOpen(true);
+    openNoShowModal(target, handleMarkMissed, fetchAppointments);
   }
 
   async function handleApprove(id: string, meetingLink: string) {
-    const result = await approveAppointment(id, meetingLink);
-    if (result.success) {
-      await fetchAppointments();
-      setIsApproveOpen(false);
-    }
-    return result;
+    return await approveAppointment(id, meetingLink);
   }
 
   async function handleDecline(id: string, reason: string) {
-    const result = await declineAppointment(id, reason);
-    if (result.success) {
-      await fetchAppointments();
-      setIsDeclineOpen(false);
-    }
-    return result;
+    return await declineAppointment(id, reason);
   }
 
   async function handleCancel(id: string, reason: string) {
-    const result = await cancelAppointment(id, reason);
-    if (result.success) {
-      await fetchAppointments();
-      setIsCancelOpen(false);
-    }
-    return result;
+    return await cancelAppointment(id, reason);
   }
 
   async function handleReschedule(id: string, scheduledAt: string) {
-    const result = await rescheduleAppointment(id, scheduledAt);
-    if (result.success) {
-      await fetchAppointments();
-      setIsRescheduleOpen(false);
-    }
-    return result;
+    return await rescheduleAppointment(id, scheduledAt);
   }
 
   async function handleComplete(id: string, note: string, noteId?: string) {
-    const result = await completeAppointment(id, note, noteId);
-    if (result.success) {
-      await fetchAppointments();
-      setIsCompleteOpen(false);
-    }
-    return result;
+    return await completeAppointment(id, note, noteId);
   }
 
   async function handleUpdateMeetingLink(id: string, link: string) {
@@ -242,12 +221,7 @@ export default function DoctorAppointmentsPage() {
   }
 
   async function handleMarkMissed(id: string) {
-    const result = await markAsMissed(id);
-    if (result.success) {
-      await fetchAppointments();
-      setIsNoShowOpen(false);
-    }
-    return result;
+    return await markAsMissed(id);
   }
 
   const pendingCount = rawAppointments.filter(
@@ -569,7 +543,9 @@ export default function DoctorAppointmentsPage() {
         )}
       </div>
 
-      {/* Modals */}
+      {/* Details modal — the only modal rendered at the page level.
+          All six action modals are opened via context and rendered at
+          the layout level. */}
       <AppointmentDetailsModal
         isOpen={isDetailsOpen}
         onClose={() => setIsDetailsOpen(false)}
@@ -582,46 +558,6 @@ export default function DoctorAppointmentsPage() {
         onOpenComplete={() => openComplete()}
         onOpenNoShow={() => openNoShow()}
         onUpdateMeetingLink={handleUpdateMeetingLink}
-        onAppointmentUpdated={fetchAppointments}
-      />
-
-      <DeclineAppointmentModal
-        isOpen={isDeclineOpen}
-        onClose={() => setIsDeclineOpen(false)}
-        appointment={selectedDisplay}
-        onDecline={handleDecline}
-        onAppointmentUpdated={fetchAppointments}
-      />
-
-      <CancelAppointmentModal
-        isOpen={isCancelOpen}
-        onClose={() => setIsCancelOpen(false)}
-        appointment={selectedDisplay}
-        onCancel={handleCancel}
-        onAppointmentUpdated={fetchAppointments}
-      />
-
-      <RescheduleAppointmentModal
-        isOpen={isRescheduleOpen}
-        onClose={() => setIsRescheduleOpen(false)}
-        appointment={selectedDisplay}
-        onReschedule={handleReschedule}
-        onAppointmentUpdated={fetchAppointments}
-      />
-
-      <CompleteAppointmentModal
-        isOpen={isCompleteOpen}
-        onClose={() => setIsCompleteOpen(false)}
-        appointment={selectedDisplay}
-        onComplete={handleComplete}
-        onAppointmentUpdated={fetchAppointments}
-      />
-
-      <NoShowModal
-        isOpen={isNoShowOpen}
-        onClose={() => setIsNoShowOpen(false)}
-        appointment={selectedDisplay}
-        onMarkMissed={handleMarkMissed}
         onAppointmentUpdated={fetchAppointments}
       />
     </div>
