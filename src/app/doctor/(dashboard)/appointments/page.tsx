@@ -7,7 +7,7 @@ import { Button } from "@/components/ui";
 import { useProfile } from "@/hooks";
 import { useAppointments } from "@/hooks/useAppointments";
 import { useAppointmentModals } from "@/context/AppointmentModalsContext";
-import { AppointmentDetailsModal } from "@/components/common/AppointmentDetailsModal";
+import type { DetailsModalCallbacks } from "@/context/AppointmentModalsContext";
 import type { AppointmentData } from "@/components/common/AppointmentDetailsModal";
 import type { Appointment } from "@/lib/types/appointment";
 
@@ -109,12 +109,11 @@ function toDisplayData(apt: Appointment): AppointmentData {
 export default function DoctorAppointmentsPage() {
   const { profile } = useProfile();
   const {
+    openDetailsModal,
     openApproveModal,
-    openDeclineModal,
-    openCancelModal,
+    openReasonModal,
     openRescheduleModal,
     openCompleteModal,
-    openNoShowModal,
   } = useAppointmentModals();
   const {
     appointments: rawAppointments,
@@ -134,65 +133,12 @@ export default function DoctorAppointmentsPage() {
     "all" | "pending" | "upcoming" | "completed" | "cancelled"
   >("all");
 
-  // Only the details modal is managed locally — the six action modals are
-  // opened via the context and rendered once at the layout level.
-  const [selectedDisplay, setSelectedDisplay] =
-    useState<AppointmentData | null>(null);
-  const [isDetailsOpen, setIsDetailsOpen] = useState(false);
-
   const appointments = useMemo(
     () => rawAppointments.map(toDisplayData),
     [rawAppointments],
   );
 
-  function openDetails(item: AppointmentData) {
-    setSelectedDisplay(item);
-    setIsDetailsOpen(true);
-  }
-
-  // These close the details modal first, then open the target action modal
-  // via the shared context (rendered once at the layout level).
-  function openApprove(item?: AppointmentData) {
-    const target = item ?? selectedDisplay;
-    if (!target) return;
-    setIsDetailsOpen(false);
-    openApproveModal(target, handleApprove, fetchAppointments);
-  }
-
-  function openDecline(item?: AppointmentData) {
-    const target = item ?? selectedDisplay;
-    if (!target) return;
-    setIsDetailsOpen(false);
-    openDeclineModal(target, handleDecline, fetchAppointments);
-  }
-
-  function openCancel(item?: AppointmentData) {
-    const target = item ?? selectedDisplay;
-    if (!target) return;
-    setIsDetailsOpen(false);
-    openCancelModal(target, handleCancel, fetchAppointments);
-  }
-
-  function openReschedule(item?: AppointmentData) {
-    const target = item ?? selectedDisplay;
-    if (!target) return;
-    setIsDetailsOpen(false);
-    openRescheduleModal(target, handleReschedule, fetchAppointments);
-  }
-
-  function openComplete(item?: AppointmentData) {
-    const target = item ?? selectedDisplay;
-    if (!target) return;
-    setIsDetailsOpen(false);
-    openCompleteModal(target, handleComplete, fetchAppointments);
-  }
-
-  function openNoShow(item?: AppointmentData) {
-    const target = item ?? selectedDisplay;
-    if (!target) return;
-    setIsDetailsOpen(false);
-    openNoShowModal(target, handleMarkMissed, fetchAppointments);
-  }
+  // ── Action handlers (passed as callbacks to the layout-level modals) ──────
 
   async function handleApprove(id: string, meetingLink: string) {
     return await approveAppointment(id, meetingLink);
@@ -222,6 +168,50 @@ export default function DoctorAppointmentsPage() {
 
   async function handleMarkMissed(id: string) {
     return await markAsMissed(id);
+  }
+
+  // ── Open details — passes all callbacks so the layout-level modal can
+  //    proxy action openers back into the same layout-level action modals. ──
+  function openDetails(item: AppointmentData) {
+    // We keep a local ref so the action openers inside the details modal
+    // can close details and open the right action modal.
+    let currentItem = item;
+
+    const callbacks: DetailsModalCallbacks = {
+      onUpdateAppointment: (updated) => { currentItem = updated; },
+      onOpenApprove: () => {
+        openApproveModal(currentItem, handleApprove, fetchAppointments);
+      },
+      onOpenDecline: () => {
+        openReasonModal(currentItem, handleDecline, { mode: 'decline' }, fetchAppointments);
+      },
+      onOpenCancel: () => {
+        openReasonModal(currentItem, handleCancel, { mode: 'cancel' }, fetchAppointments);
+      },
+      onOpenReschedule: () => {
+        openRescheduleModal(currentItem, handleReschedule, fetchAppointments);
+      },
+      onOpenComplete: () => {
+        openCompleteModal(currentItem, handleComplete, fetchAppointments);
+      },
+      onOpenNoShow: () => {
+        openReasonModal(currentItem, (id) => handleMarkMissed(id), { mode: 'noshow' }, fetchAppointments);
+      },
+      onUpdateMeetingLink: handleUpdateMeetingLink,
+      onAppointmentUpdated: fetchAppointments,
+    };
+
+    openDetailsModal(item, callbacks);
+  }
+
+  // Shortcuts used by the row-level Approve / Decline buttons
+  // (bypass details, go straight to action modal)
+  function openApprove(item: AppointmentData) {
+    openApproveModal(item, handleApprove, fetchAppointments);
+  }
+
+  function openDecline(item: AppointmentData) {
+    openReasonModal(item, handleDecline, { mode: 'decline' }, fetchAppointments);
   }
 
   const pendingCount = rawAppointments.filter(
@@ -543,23 +533,6 @@ export default function DoctorAppointmentsPage() {
         )}
       </div>
 
-      {/* Details modal — the only modal rendered at the page level.
-          All six action modals are opened via context and rendered at
-          the layout level. */}
-      <AppointmentDetailsModal
-        isOpen={isDetailsOpen}
-        onClose={() => setIsDetailsOpen(false)}
-        appointment={selectedDisplay}
-        onUpdateAppointment={setSelectedDisplay}
-        onOpenApprove={() => openApprove()}
-        onOpenDecline={() => openDecline()}
-        onOpenCancel={() => openCancel()}
-        onOpenReschedule={() => openReschedule()}
-        onOpenComplete={() => openComplete()}
-        onOpenNoShow={() => openNoShow()}
-        onUpdateMeetingLink={handleUpdateMeetingLink}
-        onAppointmentUpdated={fetchAppointments}
-      />
     </div>
   );
 }

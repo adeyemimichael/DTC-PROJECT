@@ -2,64 +2,89 @@
 
 import { createContext, useContext } from 'react';
 import type { AppointmentData } from '@/components/common/AppointmentDetailsModal';
+import type { AppointmentReasonMode } from '@/components/common/AppointmentReasonModal';
 
-/**
- * Action callback signatures — one per modal, matching the
- * underlying `useAppointments` hook operations.
- */
-type ApproveFn = (id: string, meetingLink: string) => Promise<{ success: boolean }>;
-type DeclineFn = (id: string, reason: string) => Promise<{ success: boolean }>;
-type CancelFn = (id: string, reason: string) => Promise<{ success: boolean }>;
-type RescheduleFn = (id: string, scheduledAt: string) => Promise<{ success: boolean }>;
-type CompleteFn = (id: string, note: string, noteId?: string) => Promise<{ success: boolean }>;
-type MarkMissedFn = (id: string) => Promise<{ success: boolean }>;
+// ── Callback signatures ───────────────────────────────────────────────────────
+type ApproveFn         = (id: string, meetingLink: string) => Promise<{ success: boolean }>;
+type ReasonFn          = (id: string, reason: string)      => Promise<{ success: boolean }>;
+type RescheduleFn      = (id: string, scheduledAt: string) => Promise<{ success: boolean }>;
+type CompleteFn        = (id: string, note: string, noteId?: string) => Promise<{ success: boolean }>;
+type UpdateMeetingLinkFn = (id: string, link: string)      => Promise<{ success: boolean }>;
 
-/**
- * Every function follows the same shape as the original
- * `openApproveModal`: pass the appointment, the action callback that
- * performs the API call, and an optional refresh callback fired on
- * success.
- */
+// ── Details modal callback bundle ─────────────────────────────────────────────
+export interface DetailsModalCallbacks {
+  onUpdateAppointment:  (updated: AppointmentData) => void;
+  onOpenApprove:        () => void;
+  onOpenDecline:        () => void;
+  onOpenCancel:         () => void;
+  onOpenReschedule:     () => void;
+  onOpenComplete:       () => void;
+  onOpenNoShow:         () => void;
+  /** Optional — the layout provides a default via openDocumentViewer if not supplied. */
+  onViewDocument?:      (storagePath: string, title: string, category?: string) => void;
+  onUpdateMeetingLink:  UpdateMeetingLinkFn;
+  onAppointmentUpdated: () => void;
+}
+
+// ── Reason modal opener config ─────────────────────────────────────────────────
+export interface ReasonModalConfig {
+  /** Which visual/text variant to use. */
+  mode: AppointmentReasonMode;
+  /** User-side cancel: pass false to make reason optional. Default true. */
+  requireReason?: boolean;
+  /** Entity label in the summary row. Default 'Patient'. */
+  entityLabel?: string;
+  /** Override the warning banner text. */
+  warningText?: string;
+}
+
+// ── Context API ───────────────────────────────────────────────────────────────
 export interface AppointmentModalsApi {
+  /** Opens the BookAppointmentModal (replaces BookingContext). */
+  openBookingModal: () => void;
+
+  openDetailsModal: (
+    appointment: AppointmentData,
+    callbacks: DetailsModalCallbacks,
+  ) => void;
+
   openApproveModal: (
     appointment: AppointmentData,
     onApprove: ApproveFn,
     onApproved?: () => void,
   ) => void;
-  openDeclineModal: (
+
+  /**
+   * Single opener for decline / cancel / noshow.
+   * Pass the ReasonFn for decline & cancel, or a wrapper (id, _) => … for noshow.
+   */
+  openReasonModal: (
     appointment: AppointmentData,
-    onDecline: DeclineFn,
-    onDeclined?: () => void,
+    onConfirm: ReasonFn,
+    config: ReasonModalConfig,
+    onDone?: () => void,
   ) => void;
-  openCancelModal: (
-    appointment: AppointmentData,
-    onCancel: CancelFn,
-    onCancelled?: () => void,
-  ) => void;
+
   openRescheduleModal: (
     appointment: AppointmentData,
     onReschedule: RescheduleFn,
     onRescheduled?: () => void,
   ) => void;
+
   openCompleteModal: (
     appointment: AppointmentData,
     onComplete: CompleteFn,
     onCompleted?: () => void,
   ) => void;
-  openNoShowModal: (
-    appointment: AppointmentData,
-    onMarkMissed: MarkMissedFn,
-    onMarkedMissed?: () => void,
-  ) => void;
 }
 
 const noopApi: AppointmentModalsApi = {
-  openApproveModal: () => {},
-  openDeclineModal: () => {},
-  openCancelModal: () => {},
+  openBookingModal:   () => {},
+  openDetailsModal:   () => {},
+  openApproveModal:   () => {},
+  openReasonModal:    () => {},
   openRescheduleModal: () => {},
-  openCompleteModal: () => {},
-  openNoShowModal: () => {},
+  openCompleteModal:  () => {},
 };
 
 export const AppointmentModalsContext =

@@ -20,11 +20,18 @@ export { BookAppointmentButton } from './BookAppointmentButton';
 export { AppointmentDetailsModal } from './AppointmentDetailsModal';
 export type { AppointmentData } from './AppointmentDetailsModal';
 export { ApproveAppointmentModal } from './ApproveAppointmentModal';
-export { DeclineAppointmentModal } from './DeclineAppointmentModal';
+export { AppointmentReasonModal } from './AppointmentReasonModal';
+export type { AppointmentReasonMode } from './AppointmentReasonModal';
 export { CompleteAppointmentModal } from './CompleteAppointmentModal';
-export { CancelAppointmentModal } from './CancelAppointmentModal';
 export { RescheduleAppointmentModal } from './RescheduleAppointmentModal';
-export { NoShowModal } from './NoShowModal';
 export { InitialVitalsModal } from './InitialVitalsModal';
+export { ChangePasswordModal } from './ChangePasswordModal';
+export { DeleteAccountModal } from './DeleteAccountModal';
+export { ServiceModal } from './ServiceModal';
+export { AvailabilityScheduleModal } from './AvailabilityScheduleModal';
+export { AddMedicalNoteModal } from './AddMedicalNoteModal';
+export { MessagePatientModal } from './MessagePatientModal';
+export { RecordViewerModal } from './RecordViewerModal';
+export { MedicalDocumentViewerModal } from './MedicalDocumentViewerModal';
 
 

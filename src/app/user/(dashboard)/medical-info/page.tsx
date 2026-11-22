@@ -1,16 +1,14 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Image from 'next/image';
 import { Card, Button, Input } from '@/components/ui';
 import { useVitals } from '@/src/hooks/useVitals';
-import { InitialVitalsModal } from '@/src/components/common';
 import {
   useMedicalDocuments,
   categoryLabel,
   type MedicalDocument,
 } from '@/hooks';
-import { getSignedUrl } from '@/lib/utils/storage';
+import { useUserMedicalModals } from '@/context/UserMedicalModalsContext';
 import {
   Heart,
   Thermometer,
@@ -23,8 +21,6 @@ import {
   Weight,
   Plus,
   Loader2,
-  X,
-  Printer,
 } from 'lucide-react';
 
 interface Vital {
@@ -103,9 +99,9 @@ function formatDetails(category: string, details: Record<string, unknown>): stri
 export default function MedicalInfoPage() {
   const [searchQuery,     setSearchQuery]     = useState('');
   const [activeCategory,  setActiveCategory]  = useState<CategoryValue>('all');
-  const [isRecordModalOpen, setIsRecordModalOpen] = useState(false);
 
-  const { latestVital, isLoading: isLoadingVitals, createVital } = useVitals();
+  const { latestVital, isLoading: isLoadingVitals } = useVitals();
+  const { openVitalsModal, openDocumentViewer } = useUserMedicalModals();
 
   // Real records — no patient_id: route resolves to signed-in user
   const { documents, isLoadingDocuments, documentsError, fetchDocuments } =
@@ -114,27 +110,6 @@ export default function MedicalInfoPage() {
   useEffect(() => {
     void fetchDocuments();
   }, [fetchDocuments]);
-
-  // ── Document viewer ───────────────────────────────────────────────────────
-  const [viewingRecord, setViewingRecord] = useState<MedicalDocument | null>(null);
-  const [viewerUrl, setViewerUrl] = useState<string | null>(null);
-  const [isLoadingViewerUrl, setIsLoadingViewerUrl] = useState(false);
-
-  const handleViewRecord = async (rec: MedicalDocument) => {
-    setViewingRecord(rec);
-    setViewerUrl(null);
-    if (rec.pdf_storage_path) {
-      setIsLoadingViewerUrl(true);
-      const url = await getSignedUrl('medical-documents', rec.pdf_storage_path);
-      setViewerUrl(url);
-      setIsLoadingViewerUrl(false);
-    }
-  };
-
-  const handleCloseViewer = () => {
-    setViewingRecord(null);
-    setViewerUrl(null);
-  };
 
   // ── Vitals ───────────────────────────────────────────────────────────────
   const displayVitals: Vital[] = latestVital
@@ -195,12 +170,6 @@ export default function MedicalInfoPage() {
 
   return (
     <div className="max-w-6xl mx-auto space-y-8 animate-page-fade">
-      <InitialVitalsModal
-        isOpen={isRecordModalOpen}
-        onClose={() => setIsRecordModalOpen(false)}
-        onSubmitVitals={createVital}
-      />
-
       {/* Header */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
@@ -230,7 +199,7 @@ export default function MedicalInfoPage() {
           <Button
             variant="outline"
             size="sm"
-            onClick={() => setIsRecordModalOpen(true)}
+            onClick={() => openVitalsModal()}
             className="flex items-center gap-1.5 text-xs text-primary-blue border-blue-200 hover:bg-blue-50"
           >
             <Plus className="h-3.5 w-3.5" />
@@ -286,7 +255,7 @@ export default function MedicalInfoPage() {
               </p>
             </div>
             <Button
-              onClick={() => setIsRecordModalOpen(true)}
+              onClick={() => openVitalsModal()}
               className="btn-primary text-xs py-2 px-4 rounded-lg flex items-center gap-1.5 mt-2 font-bold"
             >
               <Plus className="h-3.5 w-3.5" />
@@ -401,7 +370,7 @@ export default function MedicalInfoPage() {
                     <Button
                       variant="secondary"
                       size="sm"
-                      onClick={() => handleViewRecord(rec)}
+                      onClick={() => openDocumentViewer(rec)}
                       className="bg-secondary-blue text-primary-blue hover:bg-blue-100 border-0"
                     >
                       View details
@@ -425,114 +394,6 @@ export default function MedicalInfoPage() {
           )}
         </div>
       </div>
-
-      {/* Document Viewer Modal */}
-      {viewingRecord && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-in fade-in duration-200">
-          <div className="bg-white rounded-3xl p-6 md:p-8 max-w-2xl w-full shadow-2xl border border-slate-100 max-h-[90vh] flex flex-col">
-
-            {/* Header */}
-            <div className="flex items-start justify-between mb-5 shrink-0">
-              <div className="flex items-center gap-3">
-                <div className="w-11 h-11 rounded-2xl bg-slate-100 border border-slate-200 flex items-center justify-center shrink-0">
-                  <FileText className="w-5 h-5 text-slate-500" />
-                </div>
-                <div>
-                  <h3 className="text-base md:text-lg font-semibold text-slate-900">
-                    {viewingRecord.title || 'Medical document'}
-                  </h3>
-                  <p className="text-xs text-slate-500 font-normal mt-0.5">
-                    {categoryLabel(viewingRecord.category)}
-                    {' · '}
-                    {viewingRecord.clinician?.full_name ?? 'Clinical team'}
-                    {' · '}
-                    {viewingRecord.created_at
-                      ? new Date(viewingRecord.created_at).toLocaleDateString('en-US', {
-                          year: 'numeric', month: 'short', day: 'numeric',
-                        })
-                      : '—'}
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2 shrink-0">
-                {viewerUrl && (
-                  <button
-                    type="button"
-                    onClick={() => window.print()}
-                    title="Print"
-                    className="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 transition-colors"
-                  >
-                    <Printer className="w-4 h-4" />
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={handleCloseViewer}
-                  className="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 transition-colors"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-
-            {/* Document preview area */}
-            <div className="flex-1 overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 flex items-center justify-center min-h-[300px] mb-5">
-              {isLoadingViewerUrl ? (
-                <div className="flex flex-col items-center gap-2 text-slate-400 text-sm">
-                  <Loader2 className="w-6 h-6 animate-spin text-primary-blue" />
-                  Loading document...
-                </div>
-              ) : viewerUrl ? (
-                viewerUrl.toLowerCase().includes('.pdf') ||
-                viewerUrl.includes('application/pdf') ||
-                viewingRecord.pdf_storage_path?.endsWith('.pdf') ? (
-                  <iframe
-                    src={viewerUrl}
-                    title={viewingRecord.title ?? 'Medical document'}
-                    className="w-full h-full min-h-[360px]"
-                  />
-                ) : (
-                  <div className="relative w-full h-full min-h-[360px]">
-                    <Image
-                      src={viewerUrl}
-                      alt={viewingRecord.title ?? 'Medical document'}
-                      fill
-                      className="object-contain"
-                    />
-                  </div>
-                )
-              ) : (
-                <div className="flex flex-col items-center gap-2 text-slate-400 text-sm font-normal text-center px-6">
-                  <FileText className="w-10 h-10 text-slate-300" />
-                  No file attached to this record.
-                </div>
-              )}
-            </div>
-
-            {/* Details footer */}
-            <div className="flex items-center justify-between gap-4 shrink-0">
-              <p className="text-xs text-slate-500 font-normal line-clamp-2">
-                {viewingRecord.details && typeof viewingRecord.details === 'object'
-                  ? formatDetails(
-                      viewingRecord.category,
-                      viewingRecord.details as Record<string, unknown>,
-                    )
-                  : typeof viewingRecord.details === 'string'
-                  ? viewingRecord.details
-                  : ''}
-              </p>
-              <button
-                type="button"
-                onClick={handleCloseViewer}
-                className="bg-primary-blue hover:bg-[#003be6] text-white font-normal px-6 py-2.5 rounded-xl text-sm transition-colors shadow-xs shrink-0"
-              >
-                Close
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
-  );
+ </div>
+ );
 }

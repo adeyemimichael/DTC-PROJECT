@@ -4,123 +4,121 @@ import { useState } from "react";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { DashboardHeader } from "@/components/layout/DashboardHeader";
 import { BookAppointmentModal } from "@/components/common/BookAppointmentModal";
-import { CancelAppointmentModal } from "@/components/common/CancelAppointmentModal";
+import { AppointmentReasonModal } from "@/components/common/AppointmentReasonModal";
+import type { AppointmentReasonMode } from "@/components/common/AppointmentReasonModal";
 import { ChangePasswordModal } from "@/components/common/ChangePasswordModal";
 import { DeleteAccountModal } from "@/components/common/DeleteAccountModal";
-import { BookingContext } from "@/context/BookingContext";
-import {
-  AppointmentModalsContext,
-  type AppointmentModalsApi,
-} from "@/context/AppointmentModalsContext";
-import {
-  UserSettingsModalsContext,
-  type UserSettingsModalsApi,
-} from "@/context/UserSettingsModalsContext";
+import { InitialVitalsModal } from "@/components/common/InitialVitalsModal";
+import { MedicalDocumentViewerModal } from "@/components/common/MedicalDocumentViewerModal";
+import { AppointmentModalsContext } from "@/context/AppointmentModalsContext";
+import type { AppointmentModalsApi, ReasonModalConfig } from "@/context/AppointmentModalsContext";
+import { UserSettingsModalsContext } from "@/context/UserSettingsModalsContext";
+import type { UserSettingsModalsApi } from "@/context/UserSettingsModalsContext";
+import { UserMedicalModalsContext } from "@/context/UserMedicalModalsContext";
+import type { UserMedicalModalsApi } from "@/context/UserMedicalModalsContext";
 import {
   patientNavigationConfig,
   defaultPatientUser,
 } from "@/config/navigationConfig";
 import type { AppointmentData } from "@/components/common/AppointmentDetailsModal";
+import type { MedicalDocument } from "@/hooks";
+import { useVitals } from "@/src/hooks/useVitals";
 
-export default function UserDashboardLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default function UserDashboardLayout({ children }: { children: React.ReactNode }) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+
+  // ── Booking modal ──────────────────────────────────────────────────────────
   const [isBookingOpen, setIsBookingOpen] = useState(false);
 
-  // Cancel modal state — lifted to layout level so the user appointments
-  // page and NextAppointmentCard both open the same single modal instance.
-  const [cancelAppointment, setCancelAppointment] =
-    useState<AppointmentData | null>(null);
-  const [onCancelCallback, setOnCancelCallback] = useState<
+  // ── Reason modal (user-side cancel only; require reason = false) ───────────
+  const [reasonAppointment, setReasonAppointment] = useState<AppointmentData | null>(null);
+  const [reasonOnConfirm, setReasonOnConfirm] = useState<
     ((id: string, reason: string) => Promise<{ success: boolean }>) | null
   >(null);
-  const [onCancelledCallback, setOnCancelledCallback] = useState<
-    (() => void) | null
-  >(null);
+  const [reasonOnDone, setReasonOnDone] = useState<(() => void) | null>(null);
+  const [reasonConfig, setReasonConfig] = useState<ReasonModalConfig>({ mode: 'cancel' });
 
-  const openCancelModal = (
-    appointment: AppointmentData,
-    onCancel: (id: string, reason: string) => Promise<{ success: boolean }>,
-    onCancelled?: () => void,
-  ) => {
-    setCancelAppointment(appointment);
-    setOnCancelCallback(() => onCancel);
-    setOnCancelledCallback(() => onCancelled ?? null);
+  const closeReasonModal = () => {
+    setReasonAppointment(null);
+    setReasonOnConfirm(null);
+    setReasonOnDone(null);
   };
 
-  const closeCancelModal = () => {
-    setCancelAppointment(null);
-    setOnCancelCallback(null);
-    setOnCancelledCallback(null);
-  };
-
-  // Only cancel is wired up for the user side; the other five action modals
-  // are doctor-only and left as noops.
+  // ── Appointment modals API ─────────────────────────────────────────────────
+  // Only booking + cancel are used on the user side. The rest are noops.
   const modalsApi: AppointmentModalsApi = {
+    openBookingModal: () => setIsBookingOpen(true),
+    openDetailsModal: () => {},
     openApproveModal: () => {},
-    openDeclineModal: () => {},
-    openCancelModal: openCancelModal,
+    openReasonModal: (appointment, onConfirm, config, onDone) => {
+      setReasonAppointment(appointment);
+      setReasonOnConfirm(() => onConfirm);
+      setReasonConfig(config);
+      setReasonOnDone(() => onDone ?? null);
+    },
     openRescheduleModal: () => {},
-    openCompleteModal: () => {},
-    openNoShowModal: () => {},
+    openCompleteModal:   () => {},
   };
 
-  // Settings modals — simple open/close, self-contained components.
+  // ── Settings modals ────────────────────────────────────────────────────────
   const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
 
   const settingsApi: UserSettingsModalsApi = {
     openChangePasswordModal: () => setIsPasswordModalOpen(true),
-    openDeleteAccountModal: () => setIsDeleteModalOpen(true),
+    openDeleteAccountModal:  () => setIsDeleteModalOpen(true),
+  };
+
+  // ── Medical modals ─────────────────────────────────────────────────────────
+  const { createVital } = useVitals();
+  const [isVitalsModalOpen, setIsVitalsModalOpen] = useState(false);
+  const [viewingDocument, setViewingDocument] = useState<MedicalDocument | null>(null);
+
+  const medicalApi: UserMedicalModalsApi = {
+    openVitalsModal:    () => setIsVitalsModalOpen(true),
+    openDocumentViewer: (doc) => setViewingDocument(doc),
   };
 
   return (
-    <BookingContext.Provider value={() => setIsBookingOpen(true)}>
-      <AppointmentModalsContext.Provider value={modalsApi}>
-        <UserSettingsModalsContext.Provider value={settingsApi}>
+    <AppointmentModalsContext.Provider value={modalsApi}>
+      <UserSettingsModalsContext.Provider value={settingsApi}>
+        <UserMedicalModalsContext.Provider value={medicalApi}>
           <div className="min-h-screen bg-slate-100 font-sans overflow-x-hidden">
-            {/* Fixed Config-Driven Navigation Sidebar */}
             <Sidebar
               config={patientNavigationConfig}
               user={defaultPatientUser}
               isMobileOpen={isSidebarOpen}
               onClose={() => setIsSidebarOpen(false)}
             />
-
-            {/* Main Content Area offset by sidebar width on desktop */}
             <div className="md:pl-64 flex flex-col min-h-screen pt-16 lg:pt-20">
-              {/* Top Header */}
               <DashboardHeader onMenuToggle={() => setIsSidebarOpen(true)} />
-
-              {/* Dynamic Page Routing Frame */}
               <main className="flex-1 overflow-y-auto p-4 lg:p-8 animate-page-fade">
                 {children}
               </main>
             </div>
           </div>
 
-          {/* Global Stepper Booking Modal */}
+          {/* ── Global Modals ── */}
+
           <BookAppointmentModal
             isOpen={isBookingOpen}
             onClose={() => setIsBookingOpen(false)}
           />
 
-          {/* Global Cancel Modal — user side, reason is optional */}
-          <CancelAppointmentModal
-            isOpen={cancelAppointment !== null}
-            onClose={closeCancelModal}
-            appointment={cancelAppointment}
-            onCancel={onCancelCallback ?? (async () => ({ success: false }))}
-            onAppointmentUpdated={onCancelledCallback ?? undefined}
-            requireReason={false}
-            entityLabel="Doctor"
-            warningText="Cancelling this appointment will notify the clinic and release your booked time slot."
+          {/* Cancel modal — user side, reason optional, entity = "Doctor" */}
+          <AppointmentReasonModal
+            isOpen={reasonAppointment !== null}
+            onClose={closeReasonModal}
+            mode={reasonConfig.mode}
+            appointment={reasonAppointment}
+            onConfirm={reasonOnConfirm ?? (async () => ({ success: false }))}
+            onAppointmentUpdated={reasonOnDone ?? undefined}
+            requireReason={reasonConfig.requireReason}
+            entityLabel={reasonConfig.entityLabel}
+            warningText={reasonConfig.warningText}
           />
 
-          {/* Global Settings Modals */}
+          {/* Settings modals */}
           <ChangePasswordModal
             isOpen={isPasswordModalOpen}
             onClose={() => setIsPasswordModalOpen(false)}
@@ -130,8 +128,21 @@ export default function UserDashboardLayout({
             isOpen={isDeleteModalOpen}
             onClose={() => setIsDeleteModalOpen(false)}
           />
-        </UserSettingsModalsContext.Provider>
-      </AppointmentModalsContext.Provider>
-    </BookingContext.Provider>
+
+          {/* Medical modals */}
+          <InitialVitalsModal
+            isOpen={isVitalsModalOpen}
+            onClose={() => setIsVitalsModalOpen(false)}
+            onSubmitVitals={createVital}
+          />
+
+          <MedicalDocumentViewerModal
+            isOpen={viewingDocument !== null}
+            onClose={() => setViewingDocument(null)}
+            document={viewingDocument}
+          />
+        </UserMedicalModalsContext.Provider>
+      </UserSettingsModalsContext.Provider>
+    </AppointmentModalsContext.Provider>
   );
 }

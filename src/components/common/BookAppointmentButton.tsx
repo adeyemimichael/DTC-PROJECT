@@ -2,14 +2,14 @@
 
 import * as React from 'react';
 import { Button, ButtonProps } from '@/components/ui';
-import { useBooking } from '@/context/BookingContext';
+import { useAppointmentModals } from '@/context/AppointmentModalsContext';
 
 export interface BookAppointmentButtonProps extends ButtonProps {
   children?: React.ReactNode;
 }
 
 export function BookAppointmentButton({ className, children, disabled, onClick, ...props }: BookAppointmentButtonProps) {
-  const openBooking = useBooking();
+  const { openBookingModal } = useAppointmentModals();
   const isDisabled = disabled ?? false;
 
   const handleClick = (event: React.MouseEvent<HTMLButtonElement>) => {
@@ -17,10 +17,9 @@ export function BookAppointmentButton({ className, children, disabled, onClick, 
       event.preventDefault();
       return;
     }
-
     onClick?.(event);
     if (!event.defaultPrevented) {
-      openBooking();
+      openBookingModal();
     }
   };
 

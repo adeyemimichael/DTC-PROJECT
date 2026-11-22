@@ -1,31 +1,24 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useVitals } from '@/src/hooks/useVitals';
-import { InitialVitalsModal } from '@/src/components/common/InitialVitalsModal';
+import { useUserMedicalModals } from '@/context/UserMedicalModalsContext';
 
+/**
+ * Auto-opens the vitals modal on first load when the user has no vitals.
+ * Renders nothing itself — the modal is lifted to the user layout.
+ */
 export function OverviewClient() {
-  const { hasVitals, isLoading, createVital } = useVitals();
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [hasDismissedModal, setHasDismissedModal] = useState(false);
+  const { hasVitals, isLoading } = useVitals();
+  const { openVitalsModal } = useUserMedicalModals();
+  const [hasDismissed, setHasDismissed] = useState(false);
 
   useEffect(() => {
-    // Automatically trigger modal if user has finished loading, has no vitals recorded, and hasn't dismissed it in this session
-    if (!isLoading && !hasVitals && !hasDismissedModal) {
-      setIsModalOpen(true);
+    if (!isLoading && !hasVitals && !hasDismissed) {
+      setHasDismissed(true); // prevent re-trigger
+      openVitalsModal();
     }
-  }, [isLoading, hasVitals, hasDismissedModal]);
+  }, [isLoading, hasVitals, hasDismissed, openVitalsModal]);
 
-  const handleClose = () => {
-    setIsModalOpen(false);
-    setHasDismissedModal(true);
-  };
-
-  return (
-    <InitialVitalsModal
-      isOpen={isModalOpen}
-      onClose={handleClose}
-      onSubmitVitals={createVital}
-    />
-  );
+  return null;
 }

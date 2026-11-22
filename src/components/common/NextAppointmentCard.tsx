@@ -70,7 +70,7 @@ export function NextAppointmentCard() {
     autoFetch: true,
   });
 
-  const { openCancelModal } = useAppointmentModals();
+  const { openReasonModal } = useAppointmentModals();
 
   // Pick the soonest confirmed / pending_approval / pending appointment
   const ACTIVE_STATUSES = ['confirmed', 'pending_approval', 'pending'];
@@ -218,7 +218,17 @@ export function NextAppointmentCard() {
             variant="danger"
             size="sm"
             onClick={() =>
-              openCancelModal(toCancelData(next), handleCancel)
+              openReasonModal(
+                toCancelData(next),
+                handleCancel,
+                {
+                  mode: 'cancel',
+                  requireReason: false,
+                  entityLabel: 'Doctor',
+                  warningText:
+                    'Cancelling this appointment will notify the clinic and release your booked time slot.',
+                },
+              )
             }
             className="bg-secondary-lightred text-primary-red border-0 hover:bg-red-100 w-full sm:w-auto"
           >

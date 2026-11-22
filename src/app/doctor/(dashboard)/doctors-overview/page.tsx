@@ -91,7 +91,7 @@ function statusDot(status: string): string {
 
 export default function DoctorsOverviewPage() {
   const { profile } = useProfile();
-  const { openApproveModal, openDeclineModal } = useAppointmentModals();
+  const { openApproveModal, openReasonModal } = useAppointmentModals();
   const {
     patients,
     isLoadingPatients,
@@ -246,13 +246,14 @@ export default function DoctorsOverviewPage() {
 
   const handleOpenDecline = (req: Appointment) => {
     const appointmentData = toAppointmentData(req);
-    openDeclineModal(
+    openReasonModal(
       appointmentData,
       async (id, reason) => {
         const result = await declineAppointment(id, reason);
         if (result.success) await fetchAppointments();
         return result;
       },
+      { mode: 'decline' },
       fetchAppointments,
     );
   };

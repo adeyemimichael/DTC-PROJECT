@@ -25,7 +25,7 @@ export default function AppointmentsPage() {
   const [activeTab, setActiveTab] = useState<FilterTab>("all");
   const [actionLoading, setActionLoading] = useState<string | null>(null);
 
-  const { openCancelModal } = useAppointmentModals();
+  const { openReasonModal } = useAppointmentModals();
 
   const { appointments, isLoading, cancelAppointment, fetchAppointments } =
     useAppointments({
@@ -399,9 +399,16 @@ export default function AppointmentsPage() {
                         variant="danger"
                         size="sm"
                         onClick={() =>
-                          openCancelModal(
+                          openReasonModal(
                             toCancelData(app),
                             handleCancel,
+                            {
+                              mode: 'cancel',
+                              requireReason: false,
+                              entityLabel: 'Doctor',
+                              warningText:
+                                'Cancelling this appointment will notify the clinic and release your booked time slot.',
+                            },
                             fetchAppointments,
                           )
                         }

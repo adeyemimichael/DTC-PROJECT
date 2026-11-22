@@ -2,7 +2,7 @@
 
 import { Card } from '../ui/Card';
 import { Calendar, FolderKey, MessageSquare } from 'lucide-react';
-import { useBooking } from '@/context/BookingContext';
+import { useAppointmentModals } from '@/context/AppointmentModalsContext';
 
 const actions = [
   {
@@ -26,7 +26,7 @@ const actions = [
 ];
 
 export function QuickActionsList() {
-  const openBooking = useBooking();
+  const { openBookingModal } = useAppointmentModals();
 
   return (
     <Card>
@@ -42,7 +42,7 @@ export function QuickActionsList() {
               key={idx}
               onClick={() => {
                 if (act.title === 'Book Appointment') {
-                  openBooking();
+                  openBookingModal();
                 }
               }}
               className="w-full flex items-center gap-4 p-3 rounded-xl hover:bg-slate-50 transition-colors duration-200 text-left group cursor-pointer"

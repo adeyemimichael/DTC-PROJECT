@@ -100,6 +100,8 @@ interface AppointmentDetailsModalProps {
   onOpenReschedule?: () => void;
   onOpenComplete?: () => void;
   onOpenNoShow?: () => void;
+  // Opens a document viewer modal with the given storage path + title
+  onViewDocument?: (storagePath: string, title: string, category?: string) => void;
   // Inline update link (no separate modal needed — small inline action)
   onUpdateMeetingLink?: (
     id: string,
@@ -121,6 +123,7 @@ export function AppointmentDetailsModal({
   onOpenReschedule,
   onOpenComplete,
   onOpenNoShow,
+  onViewDocument,
   onUpdateMeetingLink,
   onAppointmentUpdated,
 }: AppointmentDetailsModalProps) {
@@ -552,14 +555,19 @@ export function AppointmentDetailsModal({
                           </p>
                         </div>
                       </div>
-                      <a
-                        href={`/api/patients/medical-documents/${doc.id}/download`}
-                        target="_blank"
-                        rel="noopener noreferrer"
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onViewDocument?.(
+                            doc.pdf_storage_path,
+                            doc.title,
+                            doc.category,
+                          )
+                        }
                         className="shrink-0 rounded-lg bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-600 hover:bg-blue-100 transition-colors cursor-pointer"
                       >
                         View
-                      </a>
+                      </button>
                     </div>
                   ))}
                 </div>
@@ -609,14 +617,19 @@ export function AppointmentDetailsModal({
                       </p>
                     </div>
                   </div>
-                  <a
-                    href={`/api/patients/uploads/${patientUpload.id}/download`}
-                    target="_blank"
-                    rel="noopener noreferrer"
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onViewDocument?.(
+                        patientUpload.storage_path,
+                        patientUpload.description ?? 'Patient Upload',
+                        patientUpload.category,
+                      )
+                    }
                     className="shrink-0 rounded-lg bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-600 hover:bg-blue-100 transition-colors cursor-pointer"
                   >
                     View
-                  </a>
+                  </button>
                 </div>
               )}
             </section>

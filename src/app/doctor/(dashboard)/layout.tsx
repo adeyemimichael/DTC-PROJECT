@@ -5,177 +5,288 @@ import { Sidebar } from "@/components/layout/Sidebar";
 import { DashboardHeader } from "@/components/layout/DashboardHeader";
 import { BookAppointmentModal } from "@/components/common/BookAppointmentModal";
 import { ApproveAppointmentModal } from "@/components/common/ApproveAppointmentModal";
-import { DeclineAppointmentModal } from "@/components/common/DeclineAppointmentModal";
-import { CancelAppointmentModal } from "@/components/common/CancelAppointmentModal";
+import { AppointmentReasonModal } from "@/components/common/AppointmentReasonModal";
+import type { AppointmentReasonMode } from "@/components/common/AppointmentReasonModal";
 import { RescheduleAppointmentModal } from "@/components/common/RescheduleAppointmentModal";
 import { CompleteAppointmentModal } from "@/components/common/CompleteAppointmentModal";
-import { NoShowModal } from "@/components/common/NoShowModal";
-import { BookingContext } from "@/context/BookingContext";
+import { AppointmentDetailsModal } from "@/components/common/AppointmentDetailsModal";
+import { ServiceModal } from "@/components/common/ServiceModal";
+import { AvailabilityScheduleModal } from "@/components/common/AvailabilityScheduleModal";
+import { ChangePasswordModal } from "@/components/common/ChangePasswordModal";
+import { AddMedicalNoteModal } from "@/components/common/AddMedicalNoteModal";
+import { MessagePatientModal } from "@/components/common/MessagePatientModal";
+import { RecordViewerModal } from "@/components/common/RecordViewerModal";
 import { AppointmentModalsContext } from "@/context/AppointmentModalsContext";
-import type { AppointmentModalsApi } from "@/context/AppointmentModalsContext";
+import type {
+  AppointmentModalsApi,
+  DetailsModalCallbacks,
+  ReasonModalConfig,
+} from "@/context/AppointmentModalsContext";
+import { DoctorSettingsModalsContext } from "@/context/DoctorSettingsModalsContext";
+import type { DoctorSettingsModalsApi } from "@/context/DoctorSettingsModalsContext";
+import { PatientDetailModalsContext } from "@/context/PatientDetailModalsContext";
+import type { PatientDetailModalsApi } from "@/context/PatientDetailModalsContext";
 import {
   doctorNavigationConfig,
   defaultDoctorUser,
 } from "@/config/navigationConfig";
 import type { AppointmentData } from "@/components/common/AppointmentDetailsModal";
+import type { Service, ServiceInput } from "@/hooks/useServices";
+import type { DayAvailability } from "@/hooks/useDoctorAvailability";
+import type { MedicalRecordItem } from "@/data/patientsData";
+import { getSignedUrl } from "@/lib/utils/storage";
 
-/**
- * Reusable state holder for a single action modal.
- * Each modal needs: the appointment being acted on, the action callback
- * that performs the API call, and an optional refresh callback fired on
- * success.  `isOpen` is derived from the appointment being non-null so the
- * modal controls its own visibility via the same prop it already expects.
- */
+/** Reusable state holder for a single callback-based action modal. */
 function useActionModal<TAction extends (...args: any[]) => any>() {
   const [appointment, setAppointment] = useState<AppointmentData | null>(null);
   const [action, setAction] = useState<TAction | null>(null);
   const [onUpdated, setOnUpdated] = useState<(() => void) | null>(null);
 
-  const open = (
-    apt: AppointmentData,
-    actionCb: TAction,
-    updatedCb?: () => void,
-  ) => {
+  const open = (apt: AppointmentData, actionCb: TAction, updatedCb?: () => void) => {
     setAppointment(apt);
     setAction(() => actionCb);
     setOnUpdated(() => updatedCb ?? null);
   };
-
   const close = () => {
     setAppointment(null);
     setAction(null);
     setOnUpdated(null);
   };
 
-  return {
-    appointment,
-    action,
-    onUpdated: onUpdated ?? undefined,
-    isOpen: appointment !== null,
-    open,
-    close,
-  };
+  return { appointment, action, onUpdated: onUpdated ?? undefined, isOpen: appointment !== null, open, close };
 }
 
-export default function DoctorDashboardLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default function DoctorDashboardLayout({ children }: { children: React.ReactNode }) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+
+  // ── Booking modal ──────────────────────────────────────────────────────────
   const [isBookingOpen, setIsBookingOpen] = useState(false);
 
-  // One state holder per action modal — all rendered once at layout level
-  // so pages just call the context openers and never manage modal state.
-  const approve = useActionModal<
-    (id: string, link: string) => Promise<{ success: boolean }>
-  >();
-  const decline = useActionModal<
-    (id: string, reason: string) => Promise<{ success: boolean }>
-  >();
-  const cancel = useActionModal<
-    (id: string, reason: string) => Promise<{ success: boolean }>
-  >();
-  const reschedule = useActionModal<
-    (id: string, scheduledAt: string) => Promise<{ success: boolean }>
-  >();
-  const complete = useActionModal<
-    (id: string, note: string, noteId?: string) => Promise<{ success: boolean }>
-  >();
-  const noShow = useActionModal<(id: string) => Promise<{ success: boolean }>>();
+  // ── Appointment action modals ──────────────────────────────────────────────
+  const approve = useActionModal<(id: string, link: string) => Promise<{ success: boolean }>>();
+  const reason = useActionModal<(id: string, r: string) => Promise<{ success: boolean }>>();
+  const reschedule = useActionModal<(id: string, scheduledAt: string) => Promise<{ success: boolean }>>();
+  const complete = useActionModal<(id: string, note: string, noteId?: string) => Promise<{ success: boolean }>>();
 
+  // reason modal also needs its config (mode, requireReason, entityLabel, warningText)
+  const [reasonConfig, setReasonConfig] = useState<ReasonModalConfig>({ mode: 'decline' });
+
+  // ── Details modal ──────────────────────────────────────────────────────────
+  const [detailsAppointment, setDetailsAppointment] = useState<AppointmentData | null>(null);
+  const [detailsCallbacks, setDetailsCallbacks] = useState<DetailsModalCallbacks | null>(null);
+
+  const openDetailsModal = (appointment: AppointmentData, callbacks: DetailsModalCallbacks) => {
+    setDetailsAppointment(appointment);
+    setDetailsCallbacks(callbacks);
+  };  const closeDetailsModal = () => {
+    setDetailsAppointment(null);
+    setDetailsCallbacks(null);
+  };
+
+  // ── Context API ────────────────────────────────────────────────────────────
   const modalsApi: AppointmentModalsApi = {
+    openBookingModal: () => setIsBookingOpen(true),
+    openDetailsModal,
     openApproveModal: approve.open,
-    openDeclineModal: decline.open,
-    openCancelModal: cancel.open,
+    openReasonModal: (appointment, onConfirm, config, onDone) => {
+      setReasonConfig(config);
+      reason.open(appointment, onConfirm, onDone);
+    },
     openRescheduleModal: reschedule.open,
     openCompleteModal: complete.open,
-    openNoShowModal: noShow.open,
+  };
+
+  // ── Doctor settings modals ──
+  const [serviceEditing, setServiceEditing] = useState<Service | null>(null);
+  const [serviceOnSave, setServiceOnSave] = useState<
+    ((service: Service | null, payload: ServiceInput) => Promise<{ success: boolean; error?: string }>) | null
+  >(null);
+  const [serviceOnDelete, setServiceOnDelete] = useState<
+    ((id: string) => Promise<{ success: boolean; error?: string }>) | null
+  >(null);
+  const [scheduleInitial, setScheduleInitial] = useState<DayAvailability[]>([]);
+  const [scheduleOnSave, setScheduleOnSave] = useState<
+    ((availability: DayAvailability[]) => Promise<{ success: boolean }>) | null
+  >(null);
+  const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
+
+  const settingsApi: DoctorSettingsModalsApi = {
+    openServiceModal: (service, onSave, onDelete) => {
+      setServiceEditing(service);
+      setServiceOnSave(() => onSave);
+      setServiceOnDelete(() => onDelete);
+    },
+    openScheduleModal: (availability, onSave) => {
+      setScheduleInitial(availability);
+      setScheduleOnSave(() => onSave);
+    },
+    openChangePasswordModal: () => setIsPasswordModalOpen(true),
+  };
+
+  // ── Patient detail modals ──
+  const [addNotePatientId, setAddNotePatientId] = useState('');
+  const [addNotePatientName, setAddNotePatientName] = useState('');
+  const [addNoteOnSaved, setAddNoteOnSaved] = useState<(() => void) | null>(null);
+  const [messagePatientName, setMessagePatientName] = useState('');
+  const [messagePatientAvatar, setMessagePatientAvatar] = useState<string | undefined>(undefined);
+  const [viewingRecord, setViewingRecord] = useState<MedicalRecordItem | null>(null);
+
+  /** Shared: resolve a Supabase storage path to a signed URL then open RecordViewerModal. */
+  async function openDocumentViewer(storagePath: string, title: string, category?: string) {
+    // Determine bucket from path prefix or category
+    const bucket = storagePath.startsWith('medical-documents') || (category && category !== 'general')
+      ? 'medical-documents'
+      : 'patient-uploads';
+    const url = await getSignedUrl(bucket, storagePath);
+    setViewingRecord({
+      id: storagePath,
+      title: title || 'Medical document',
+      type: (category as MedicalRecordItem['type']) ?? 'Clinical Note',
+      date: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+      details: '',
+      fileUrl: url ?? undefined,
+    });
+  }
+
+  const patientDetailApi: PatientDetailModalsApi = {
+    openAddNoteModal: (patientId, patientName, onSaved) => {
+      setAddNotePatientId(patientId);
+      setAddNotePatientName(patientName);
+      setAddNoteOnSaved(() => onSaved ?? null);
+    },
+    openMessageModal: (patientName, patientAvatar) => {
+      setMessagePatientName(patientName);
+      setMessagePatientAvatar(patientAvatar);
+    },
+    openRecordViewer: (record) => setViewingRecord(record),
   };
 
   return (
-    <BookingContext.Provider value={() => setIsBookingOpen(true)}>
-      <AppointmentModalsContext.Provider value={modalsApi}>
-        <div className="min-h-screen bg-slate-100 font-sans overflow-x-hidden">
-          {/* Fixed Config-Driven Navigation Sidebar */}
-          <Sidebar
-            config={doctorNavigationConfig}
-            user={defaultDoctorUser}
-            isMobileOpen={isSidebarOpen}
-            onClose={() => setIsSidebarOpen(false)}
+    <AppointmentModalsContext.Provider value={modalsApi}>
+      <DoctorSettingsModalsContext.Provider value={settingsApi}>
+        <PatientDetailModalsContext.Provider value={patientDetailApi}>
+          <div className="min-h-screen bg-slate-100 font-sans overflow-x-hidden">
+            <Sidebar
+              config={doctorNavigationConfig}
+              user={defaultDoctorUser}
+              isMobileOpen={isSidebarOpen}
+              onClose={() => setIsSidebarOpen(false)}
+            />
+            <div className="md:pl-64 flex flex-col min-h-screen pt-16 lg:pt-20">
+              <DashboardHeader onMenuToggle={() => setIsSidebarOpen(true)} />
+              <main className="flex-1 overflow-y-auto p-4 lg:p-8 animate-page-fade">
+                {children}
+              </main>
+            </div>
+          </div>
+
+          {/* ── Global Modals (outside overflow wrapper) ── */}
+
+          <BookAppointmentModal
+            isOpen={isBookingOpen}
+            onClose={() => setIsBookingOpen(false)}
           />
 
-          {/* Main Content Area offset by sidebar width on desktop */}
-          <div className="md:pl-64 flex flex-col min-h-screen pt-16 lg:pt-20">
-            {/* Top Header */}
-            <DashboardHeader onMenuToggle={() => setIsSidebarOpen(true)} />
+          <AppointmentDetailsModal
+            isOpen={detailsAppointment !== null}
+            onClose={closeDetailsModal}
+            appointment={detailsAppointment}
+            onUpdateAppointment={
+              detailsCallbacks?.onUpdateAppointment ??
+              ((updated) => setDetailsAppointment(updated))
+            }
+            onOpenApprove={detailsCallbacks?.onOpenApprove}
+            onOpenDecline={detailsCallbacks?.onOpenDecline}
+            onOpenCancel={detailsCallbacks?.onOpenCancel}
+            onOpenReschedule={detailsCallbacks?.onOpenReschedule}
+            onOpenComplete={detailsCallbacks?.onOpenComplete}
+            onOpenNoShow={detailsCallbacks?.onOpenNoShow}
+            onViewDocument={detailsCallbacks?.onViewDocument ?? openDocumentViewer}
+            onUpdateMeetingLink={detailsCallbacks?.onUpdateMeetingLink}
+            onAppointmentUpdated={detailsCallbacks?.onAppointmentUpdated}
+          />
 
-            {/* Dynamic Page Routing Frame */}
-            <main className="flex-1 overflow-y-auto p-4 lg:p-8 animate-page-fade">
-              {children}
-            </main>
-          </div>
-        </div>
+          <ApproveAppointmentModal
+            isOpen={approve.isOpen}
+            onClose={approve.close}
+            appointment={approve.appointment}
+            onApprove={approve.action ?? (async () => ({ success: false }))}
+            onAppointmentUpdated={approve.onUpdated}
+          />
 
-        {/* Global Booking Modal — outside overflow wrapper */}
-        <BookAppointmentModal
-          isOpen={isBookingOpen}
-          onClose={() => setIsBookingOpen(false)}
-        />
+          {/* Single component handles decline, cancel, and no-show */}
+          <AppointmentReasonModal
+            isOpen={reason.isOpen}
+            onClose={reason.close}
+            mode={reasonConfig.mode}
+            appointment={reason.appointment}
+            onConfirm={reason.action ?? (async () => ({ success: false }))}
+            onAppointmentUpdated={reason.onUpdated}
+            requireReason={reasonConfig.requireReason}
+            entityLabel={reasonConfig.entityLabel}
+            warningText={reasonConfig.warningText}
+          />
 
-        {/* Global Appointment Action Modals — outside overflow wrapper,
-            same level as BookAppointmentModal.  All six are rendered once
-            here; pages open them via the context openers. */}
-        <ApproveAppointmentModal
-          isOpen={approve.isOpen}
-          onClose={approve.close}
-          appointment={approve.appointment}
-          onApprove={approve.action ?? (async () => ({ success: false }))}
-          onAppointmentUpdated={approve.onUpdated}
-        />
+          <RescheduleAppointmentModal
+            isOpen={reschedule.isOpen}
+            onClose={reschedule.close}
+            appointment={reschedule.appointment}
+            onReschedule={reschedule.action ?? (async () => ({ success: false }))}
+            onAppointmentUpdated={reschedule.onUpdated}
+          />
 
-        <DeclineAppointmentModal
-          isOpen={decline.isOpen}
-          onClose={decline.close}
-          appointment={decline.appointment}
-          onDecline={decline.action ?? (async () => ({ success: false }))}
-          onAppointmentUpdated={decline.onUpdated}
-        />
+          <CompleteAppointmentModal
+            isOpen={complete.isOpen}
+            onClose={complete.close}
+            appointment={complete.appointment}
+            onComplete={complete.action ?? (async () => ({ success: false }))}
+            onAppointmentUpdated={complete.onUpdated}
+          />
 
-        <CancelAppointmentModal
-          isOpen={cancel.isOpen}
-          onClose={cancel.close}
-          appointment={cancel.appointment}
-          onCancel={cancel.action ?? (async () => ({ success: false }))}
-          onAppointmentUpdated={cancel.onUpdated}
-        />
+          {/* Doctor settings modals */}
+          <ServiceModal
+            isOpen={serviceEditing !== null || serviceOnSave !== null}
+            onClose={() => { setServiceEditing(null); setServiceOnSave(null); setServiceOnDelete(null); }}
+            editingService={serviceEditing}
+            onSave={serviceOnSave ?? (async () => ({ success: false }))}
+            onDelete={serviceOnDelete ?? (async () => ({ success: false }))}
+          />
 
-        <RescheduleAppointmentModal
-          isOpen={reschedule.isOpen}
-          onClose={reschedule.close}
-          appointment={reschedule.appointment}
-          onReschedule={
-            reschedule.action ?? (async () => ({ success: false }))
-          }
-          onAppointmentUpdated={reschedule.onUpdated}
-        />
+          <AvailabilityScheduleModal
+            isOpen={scheduleOnSave !== null}
+            onClose={() => setScheduleOnSave(null)}
+            initialAvailability={scheduleInitial}
+            onSave={scheduleOnSave ?? (async () => ({ success: false }))}
+          />
 
-        <CompleteAppointmentModal
-          isOpen={complete.isOpen}
-          onClose={complete.close}
-          appointment={complete.appointment}
-          onComplete={complete.action ?? (async () => ({ success: false }))}
-          onAppointmentUpdated={complete.onUpdated}
-        />
+          <ChangePasswordModal
+            isOpen={isPasswordModalOpen}
+            onClose={() => setIsPasswordModalOpen(false)}
+          />
 
-        <NoShowModal
-          isOpen={noShow.isOpen}
-          onClose={noShow.close}
-          appointment={noShow.appointment}
-          onMarkMissed={noShow.action ?? (async () => ({ success: false }))}
-          onAppointmentUpdated={noShow.onUpdated}
-        />
-      </AppointmentModalsContext.Provider>
-    </BookingContext.Provider>
+          {/* Patient detail modals */}
+          <AddMedicalNoteModal
+            isOpen={addNotePatientId !== ''}
+            onClose={() => { setAddNotePatientId(''); setAddNotePatientName(''); setAddNoteOnSaved(null); }}
+            patientId={addNotePatientId}
+            patientName={addNotePatientName}
+            onSaved={addNoteOnSaved ?? undefined}
+          />
+
+          <MessagePatientModal
+            isOpen={messagePatientName !== ''}
+            onClose={() => { setMessagePatientName(''); setMessagePatientAvatar(undefined); }}
+            patientName={messagePatientName}
+            patientAvatar={messagePatientAvatar}
+          />
+
+          <RecordViewerModal
+            isOpen={viewingRecord !== null}
+            onClose={() => setViewingRecord(null)}
+            record={viewingRecord}
+          />
+        </PatientDetailModalsContext.Provider>
+      </DoctorSettingsModalsContext.Provider>
+    </AppointmentModalsContext.Provider>
   );
 }
