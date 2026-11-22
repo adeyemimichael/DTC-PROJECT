@@ -260,7 +260,6 @@ export default function AppointmentsPage() {
           </Card>
         ) : filteredAppointments.length > 0 ? (
           filteredAppointments.map((app) => {
-            console.log("Rendering appointment:", app);
             const { month, day, time } = formatDateBlock(app.scheduled_at);
             const isPast =
               ["completed", "cancelled", "declined"].includes(app.status) ||

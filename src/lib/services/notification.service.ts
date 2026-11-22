@@ -42,13 +42,19 @@ export async function createNotification(input: CreateNotificationInput) {
       .single();
 
     if (error) {
-      console.error("[NotificationService] Failed to create notification:", error.message);
+      console.error(
+        "[NotificationService] Failed to create notification:",
+        error.message,
+      );
       return { success: false, error: error.message };
     }
 
     return { success: true, data };
   } catch (err: any) {
-    console.error("[NotificationService] Unexpected error creating notification:", err);
+    console.error(
+      "[NotificationService] Unexpected error creating notification:",
+      err,
+    );
     return { success: false, error: err?.message || "Internal server error" };
   }
 }
@@ -77,7 +83,10 @@ export async function createNotifications(inputs: CreateNotificationInput[]) {
       .select();
 
     if (error) {
-      console.error("[NotificationService] Failed to batch create notifications:", error.message);
+      console.error(
+        "[NotificationService] Failed to batch create notifications:",
+        error.message,
+      );
       return { success: false, error: error.message };
     }
 
@@ -102,7 +111,7 @@ export async function notifyPaymentSuccess(params: {
   purpose: "registration" | "appointment" | "follow_up" | string;
   paymentId?: string;
 }) {
-  const formattedAmount = (params.amount / 100).toLocaleString(undefined, {
+  const formattedAmount = Number(params.amount).toLocaleString(undefined, {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });
@@ -114,7 +123,10 @@ export async function notifyPaymentSuccess(params: {
   if (params.purpose === "registration") {
     title = "Registration Fee Confirmed";
     message = `Your registration payment of ${curr} ${formattedAmount} has been confirmed. Welcome to DTC Telemedicine!`;
-  } else if (params.purpose === "appointment" || params.purpose === "follow_up") {
+  } else if (
+    params.purpose === "appointment" ||
+    params.purpose === "follow_up"
+  ) {
     title = "Consultation Payment Confirmed";
     message = `Your consultation fee of ${curr} ${formattedAmount} has been processed.`;
   }
@@ -136,12 +148,15 @@ export async function notifyWelcome(params: {
   userId: string;
   patientName?: string;
 }) {
-  const greeting = params.patientName ? `Welcome, ${params.patientName}!` : "Welcome to DTC Telemedicine!";
+  const greeting = params.patientName
+    ? `Welcome, ${params.patientName}!`
+    : "Welcome to DTC Telemedicine!";
   return createNotification({
     userId: params.userId,
     type: "welcome",
     title: greeting,
-    message: "Your profile is fully activated. You can now explore available clinicians and book consultations anytime.",
+    message:
+      "Your profile is fully activated. You can now explore available clinicians and book consultations anytime.",
     relatedTable: "patients",
     relatedId: params.userId,
   });
@@ -177,7 +192,9 @@ export async function notifyAppointmentBooked(params: {
 
   // If a clinician is assigned, notify them as well
   if (params.clinicianId) {
-    const patientLabel = params.patientName ? ` from ${params.patientName}` : "";
+    const patientLabel = params.patientName
+      ? ` from ${params.patientName}`
+      : "";
     notificationsToCreate.push({
       userId: params.clinicianId,
       type: "appointment_booked",
@@ -208,7 +225,9 @@ export async function notifyAppointmentConfirmed(params: {
       })
     : "your scheduled time";
 
-  const doctorLabel = params.doctorName ? `by Dr. ${params.doctorName}` : "by your clinician";
+  const doctorLabel = params.doctorName
+    ? `by Dr. ${params.doctorName}`
+    : "by your clinician";
   let message = `Your appointment for ${dateStr} has been confirmed ${doctorLabel}.`;
   if (params.meetingLink) {
     message += " Meeting link is ready in your appointment details.";
