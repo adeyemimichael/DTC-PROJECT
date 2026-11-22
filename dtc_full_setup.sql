@@ -162,6 +162,47 @@ create policy "patients_update_own_or_admin"
 
 
 -- =========================================================
+-- CLINICIANS
+-- Doctor profile record, 1:1 with profiles (id = profiles.id).
+-- Holds clinical credentials, bio, qualifications, and personal
+-- default meeting link for video consultations.
+-- =========================================================
+create table if not exists clinicians (
+  id                   uuid primary key references profiles(id) on delete cascade,
+  full_name            text,
+  email                text,
+  phone                text,
+  specialty            text,
+  license_number       text,
+  experience_years     text,
+  qualifications       text,
+  default_meeting_link text,
+  passport_url         text,
+  created_at           timestamptz not null default now(),
+  updated_at           timestamptz not null default now()
+);
+
+drop trigger if exists trg_clinicians_updated_at on clinicians;
+create trigger trg_clinicians_updated_at
+  before update on clinicians
+  for each row execute procedure set_updated_at();
+
+alter table clinicians enable row level security;
+
+-- Anyone authenticated can view clinicians (e.g. patients viewing doctors)
+create policy "clinicians_select_all"
+  on clinicians for select
+  using (true);
+
+-- Doctor can update their own record, or admin can manage
+create policy "clinicians_manage_own_or_admin"
+  on clinicians for all
+  using (id = auth.uid() or is_admin())
+  with check (id = auth.uid() or is_admin());
+
+
+
+-- =========================================================
 -- VITALS
 -- Append-only log, entered by the patient. Everything else on
 -- a patient's page is read-only to them — this is the exception.
@@ -287,7 +328,7 @@ create policy "patient_uploads_insert_own"
 create table if not exists medical_documents (
   id                uuid primary key default gen_random_uuid(),
   patient_id        uuid not null references patients(id) on delete cascade,
-  clinician_id      uuid not null references profiles(id),
+  clinician_id      uuid not null references clinicians(id),
   category          text not null
                        check (category in ('lab_order', 'prescription', 'referral', 'clinical_note')),
   title             text,
@@ -323,7 +364,7 @@ create policy "medical_documents_update_admin_only"
 -- ====================================================================
 create table if not exists clinician_availability (
   id             uuid primary key default gen_random_uuid(),
-  clinician_id   uuid not null references profiles(id) on delete cascade,
+  clinician_id   uuid not null references clinicians(id) on delete cascade,
   day_of_week    smallint not null check (day_of_week between 0 and 6),
   start_time     time not null, -- e.g. '08:00:00'
   end_time       time not null, -- e.g. '12:00:00'
@@ -356,7 +397,7 @@ create policy "clinician_availability_manage_own_or_admin"
 create table if not exists appointments (
   id                   uuid primary key default gen_random_uuid(),
   patient_id           uuid not null references patients(id) on delete cascade,
-  clinician_id         uuid references profiles(id),
+  clinician_id         uuid references clinicians(id),
   service_id           uuid not null references services(id),
   scheduled_at         timestamptz not null,
   status               text not null default 'pending_payment'
@@ -472,7 +513,8 @@ create table if not exists notifications (
                     check (type in
                       ('welcome', 'payment_success', 'appointment_booked',
                        'appointment_confirmed', 'appointment_cancelled',
-                       'appointment_declined', 'new_document', 'new_upload')),
+                       'appointment_declined', 'appointment_completed',
+                       'new_document', 'new_upload')),
   title          text not null,
   message        text,
   related_table  text,

@@ -87,11 +87,10 @@ export async function getDefaultClinicianId(): Promise<string | null> {
     return avail.clinician_id;
   }
 
-  // 2. Fallback to first admin profile
+  // 2. Fallback to first clinician
   const { data } = await adminClient
-    .from("profiles")
+    .from("clinicians")
     .select("id")
-    .eq("role", "admin")
     .limit(1)
     .maybeSingle();
 
@@ -516,7 +515,7 @@ export async function bookAppointment(data: BookAppointmentDto) {
       booked_by: data.isAdmin ? "admin" : "patient",
       status: initialStatus,
     })
-    .select("*, services(*), profiles:clinician_id(full_name)")
+    .select("*, services(*), clinician:clinicians!clinician_id(id, full_name, email, default_meeting_link)")
     .single();
 
   if (aptInsertError || !appointment) {
