@@ -43,7 +43,11 @@ export interface Appointment {
     id: string;
     full_name: string;
     avatar_url?: string;
+    passport_url?: string;
     phone?: string;
+    email?: string;
+    specialty?: string;
+    default_meeting_link?: string;
   };
 
   patient?: {

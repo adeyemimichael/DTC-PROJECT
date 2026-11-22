@@ -5,7 +5,14 @@ import {
   notifyAppointmentConfirmed,
   notifyAppointmentDeclined,
   notifyAppointmentCancelled,
+  notifyAppointmentCompleted,
 } from "@/lib/services/notification.service";
+import {
+  sendAppointmentConfirmedEmails,
+  sendAppointmentCancelledEmails,
+  sendAppointmentDeclinedEmail,
+  sendAppointmentCompletedEmail,
+} from "@/lib/services/email.service";
 
 // GET /api/appointments/[id]
 export async function GET(
@@ -27,7 +34,9 @@ export async function GET(
 
     const { data: appointment, error: aptError } = await supabase
       .from("appointments")
-      .select("*, services(*), profiles:clinician_id(id, full_name, passport_url, phone), payments(id, paystack_reference, paystack_access_code, status, amount, created_at)")
+      .select(
+        "*, services(*), clinician:clinicians!clinician_id(id, full_name, email, phone, passport_url, specialty, default_meeting_link), patient:patients!patient_id(id, full_name, email, phone, date_of_birth, gender, blood_group, passport_url), payments(id, paystack_reference, paystack_access_code, status, amount, created_at)",
+      )
       .eq("id", id)
       .single();
 
@@ -89,7 +98,17 @@ export async function PUT(
     if (!isAdmin) {
       const { data: existingApt } = await adminClient
         .from("appointments")
-        .select("id, patient_id, status, scheduled_at, clinician_id")
+        .select(
+          `
+          id,
+          patient_id,
+          status,
+          scheduled_at,
+          clinician_id,
+          patient:patients!patient_id(full_name, email),
+          clinician:clinicians!clinician_id(full_name, email)
+        `,
+        )
         .eq("id", id)
         .single();
 
@@ -99,7 +118,9 @@ export async function PUT(
 
       if (status !== "cancelled") {
         return NextResponse.json(
-          { error: "Patients are only permitted to cancel their appointments." },
+          {
+            error: "Patients are only permitted to cancel their appointments.",
+          },
           { status: 403 },
         );
       }
@@ -123,7 +144,12 @@ export async function PUT(
         );
       }
 
-      // Notify clinician that the patient cancelled the appointment
+      const docName = (existingApt.clinician as any)?.full_name;
+      const docEmail = (existingApt.clinician as any)?.email;
+      const patName = (existingApt.patient as any)?.full_name;
+      const patEmail = (existingApt.patient as any)?.email;
+
+      // 1. In-app notification to clinician
       if (existingApt.clinician_id) {
         await notifyAppointmentCancelled({
           userId: existingApt.clinician_id,
@@ -134,6 +160,18 @@ export async function PUT(
         });
       }
 
+      // 2. Email notification + cancellation .ics to doctor and patient
+      await sendAppointmentCancelledEmails({
+        appointmentId: id,
+        scheduledAt: existingApt.scheduled_at,
+        reason: cancellation_reason || "Cancelled by patient",
+        cancelledBy: "patient",
+        doctorName: docName,
+        doctorEmail: docEmail,
+        patientName: patName,
+        patientEmail: patEmail,
+      });
+
       return NextResponse.json({ data: updatedApt }, { status: 200 });
     }
 
@@ -142,8 +180,10 @@ export async function PUT(
 
     if (status) updatePayload.status = status;
     if (meeting_link !== undefined) updatePayload.meeting_link = meeting_link;
-    if (completion_note !== undefined) updatePayload.completion_note = completion_note;
-    if (completion_note_id !== undefined) updatePayload.completion_note_id = completion_note_id;
+    if (completion_note !== undefined)
+      updatePayload.completion_note = completion_note;
+    if (completion_note_id !== undefined)
+      updatePayload.completion_note_id = completion_note_id;
     if (scheduled_at) updatePayload.scheduled_at = scheduled_at;
 
     if (cancellation_reason !== undefined) {
@@ -166,24 +206,44 @@ export async function PUT(
       .from("appointments")
       .update(updatePayload)
       .eq("id", id)
-      .select("*, services(*), profiles:clinician_id(id, full_name)")
+      .select(
+        `
+        *,
+        services(*),
+        clinician:clinicians!clinician_id(id, full_name, email, default_meeting_link),
+        patient:patients!patient_id(id, full_name, email)
+      `,
+      )
       .single();
 
     if (updateError) {
-      return NextResponse.json(
-        { error: updateError.message },
-        { status: 500 },
-      );
+      return NextResponse.json({ error: updateError.message }, { status: 500 });
     }
 
-    // 3. Trigger contextual in-app notifications
+    const docName = (updatedAppointment.clinician as any)?.full_name;
+    const docEmail = (updatedAppointment.clinician as any)?.email;
+    const patName = (updatedAppointment.patient as any)?.full_name;
+    const patEmail = (updatedAppointment.patient as any)?.email;
+
+    // 3. Trigger contextual in-app notifications & email dispatches
     if (status === "confirmed") {
       await notifyAppointmentConfirmed({
         patientId: updatedAppointment.patient_id,
         appointmentId: id,
         scheduledAt: updatedAppointment.scheduled_at,
         meetingLink: updatedAppointment.meeting_link,
-        doctorName: (updatedAppointment.profiles as any)?.full_name,
+        doctorName: docName,
+      });
+
+      await sendAppointmentConfirmedEmails({
+        appointmentId: id,
+        scheduledAt: updatedAppointment.scheduled_at,
+        meetingLink: updatedAppointment.meeting_link,
+        doctorName: docName,
+        doctorEmail: docEmail,
+        patientName: patName,
+        patientEmail: patEmail,
+        serviceName: (updatedAppointment.services as any)?.name,
       });
     } else if (status === "declined") {
       await notifyAppointmentDeclined({
@@ -192,6 +252,15 @@ export async function PUT(
         scheduledAt: updatedAppointment.scheduled_at,
         reason: updatedAppointment.cancellation_reason,
       });
+
+      await sendAppointmentDeclinedEmail({
+        appointmentId: id,
+        scheduledAt: updatedAppointment.scheduled_at,
+        reason: updatedAppointment.cancellation_reason,
+        patientName: patName,
+        patientEmail: patEmail,
+        doctorName: docName,
+      });
     } else if (status === "cancelled") {
       await notifyAppointmentCancelled({
         userId: updatedAppointment.patient_id,
@@ -199,6 +268,30 @@ export async function PUT(
         scheduledAt: updatedAppointment.scheduled_at,
         reason: updatedAppointment.cancellation_reason,
         cancelledBy: "admin",
+      });
+
+      await sendAppointmentCancelledEmails({
+        appointmentId: id,
+        scheduledAt: updatedAppointment.scheduled_at,
+        reason: updatedAppointment.cancellation_reason,
+        cancelledBy: "admin",
+        doctorName: docName,
+        doctorEmail: docEmail,
+        patientName: patName,
+        patientEmail: patEmail,
+      });
+    } else if (status === "completed") {
+      await notifyAppointmentCompleted({
+        patientId: updatedAppointment.patient_id,
+        appointmentId: id,
+        doctorName: docName,
+      });
+
+      await sendAppointmentCompletedEmail({
+        appointmentId: id,
+        patientName: patName,
+        patientEmail: patEmail,
+        doctorName: docName,
       });
     }
 

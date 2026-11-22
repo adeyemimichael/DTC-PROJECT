@@ -7,6 +7,7 @@ export type NotificationType =
   | "appointment_confirmed"
   | "appointment_cancelled"
   | "appointment_declined"
+  | "appointment_completed"
   | "new_document"
   | "new_upload";
 
@@ -281,6 +282,26 @@ export async function notifyAppointmentDeclined(params: {
     type: "appointment_declined",
     title: "Appointment Request Declined",
     message,
+    relatedTable: "appointments",
+    relatedId: params.appointmentId,
+  });
+}
+
+/**
+ * Patient: Consultation completed by doctor
+ */
+export async function notifyAppointmentCompleted(params: {
+  patientId: string;
+  appointmentId: string;
+  doctorName?: string;
+}) {
+  const doctorLabel = params.doctorName ? `with Dr. ${params.doctorName}` : "";
+
+  return createNotification({
+    userId: params.patientId,
+    type: "appointment_completed",
+    title: "Consultation Completed",
+    message: `Your consultation ${doctorLabel} has ended. Your clinical notes are available in your medical records.`,
     relatedTable: "appointments",
     relatedId: params.appointmentId,
   });

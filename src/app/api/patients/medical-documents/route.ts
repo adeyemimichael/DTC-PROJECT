@@ -22,7 +22,7 @@ export async function GET(request: Request) {
     // RLS handles visibility (patient sees own, admin sees all)
     const { data: documents, error: documentsError } = await supabase
       .from("medical_documents")
-      .select("*, clinician:clinician_id(full_name)")
+      .select("*, clinician:clinicians!clinician_id(id, full_name, specialty, passport_url)")
       .eq("patient_id", patientId)
       .order("created_at", { ascending: false });
 
