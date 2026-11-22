@@ -81,7 +81,7 @@ export function MedicalDocumentViewerModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-in fade-in duration-200">
-      <div className="bg-white rounded-3xl p-6 md:p-8 max-w-xl w-full shadow-2xl border border-slate-100 max-h-[70vh] flex flex-col">
+      <div className="bg-white rounded-3xl p-6 md:p-8 max-w-xl w-full shadow-2xl border border-slate-100 max-h-[90vh] flex flex-col">
 
         {/* Header */}
         <div className="flex items-start justify-between mb-5 shrink-0">
