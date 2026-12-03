@@ -84,6 +84,7 @@ function toDisplayData(apt: Appointment): AppointmentData {
     patientUploadId: apt.patient_upload_id ?? undefined,
     isVirtual: Boolean(apt.meeting_link),
     meetLink: apt.meeting_link ?? undefined,
+    defaultMeetingLink: apt.clinician?.default_meeting_link ?? undefined,
     type: apt.services?.name ?? "Consultation",
     patientId: apt.patient_id
       ? apt.patient_id.slice(0, 8).toUpperCase()

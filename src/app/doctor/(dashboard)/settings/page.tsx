@@ -1,115 +1,140 @@
 "use client";
 
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import Image from "next/image";
 import toast from "react-hot-toast";
 import {
   Clock,
   Plus,
-  Video,
   Upload,
   AlertCircle,
   Loader2,
 } from "lucide-react";
 import {
+  useProfile,
+  usePassportUpload,
   useServices,
   useDoctorAvailability,
   type Service,
   type DayAvailability,
 } from "@/hooks";
+import { getSignedUrl } from "@/lib/utils/storage";
 import { useDoctorSettingsModals } from "@/context/DoctorSettingsModalsContext";
 import type { ServiceInput } from "@/hooks/useServices";
 
 export default function DoctorSettingsPage() {
-  // 1. Account Information State
+  const {
+    profile,
+    isLoading: isLoadingProfile,
+    updateProfile,
+    fetchProfile,
+  } = useProfile("clinician");
+  const { uploadPassport, isUploading: isUploadingPassport } =
+    usePassportUpload();
+
+  const [isSavingAccount, setIsSavingAccount] = useState(false);
+  const [isSavingMeetingLink, setIsSavingMeetingLink] = useState(false);
+  const [passportSignedUrl, setPassportSignedUrl] = useState<string | null>(
+    null,
+  );
+
+  // 1. Account Information State — populated from /api/clinicians/me
   const [accountInfo, setAccountInfo] = useState({
-    firstName: "Dr. Stephen",
-    lastName: "Adeyemi",
-    email: "dr.adeyemi@duromsclinic.com",
-    phone: "+1 (312) 555-0100",
-    specialty: "Internal Medicine",
-    license: "IL-MD-094721",
-    experience: "18+ years",
-    qualifications: "M.D. Royal College of Physicians (UK)",
-    avatar: "/images/stephen.jpg",
+    firstName: "",
+    lastName: "",
+    email: "",
+    phone: "",
+    specialty: "",
+    license: "",
+    experience: "",
+    qualifications: "",
   });
+
+  // 4. Meeting Link State — populated from /api/clinicians/me
+  const [meetingLink, setMeetingLink] = useState("");
+
+  useEffect(() => {
+    if (profile) {
+      const nameParts = (profile.full_name || "").trim().split(" ");
+      const firstName = nameParts[0] || "";
+      const lastName = nameParts.slice(1).join(" ") || "";
+
+      setAccountInfo((prev) => ({
+        ...prev,
+        firstName: firstName || prev.firstName,
+        lastName: lastName || prev.lastName,
+        email: profile.email || prev.email,
+        phone: profile.phone || prev.phone,
+        specialty: profile.specialty || prev.specialty,
+        license: profile.license_number || prev.license,
+        experience: profile.experience_years || prev.experience,
+        qualifications: profile.qualifications || prev.qualifications,
+      }));
+
+      if (profile.default_meeting_link) {
+        setMeetingLink(profile.default_meeting_link);
+      }
+    }
+  }, [profile]);
+
+  // Generate signed URL for private passports bucket
+  useEffect(() => {
+    if (profile?.passport_url) {
+      getSignedUrl("passports", profile.passport_url).then(
+        setPassportSignedUrl,
+      );
+    } else {
+      setPassportSignedUrl(null);
+    }
+  }, [profile?.passport_url]);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const handleAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handlePassportChange = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+  ) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    // Validate file type
-    if (!file.type.startsWith("image/")) {
-      toast.error("Please upload an image file");
-      return;
-    }
+    const result = await uploadPassport(file);
 
-    // Validate file size (max 5MB)
-    if (file.size > 5 * 1024 * 1024) {
-      toast.error("Image must be less than 5MB");
-      return;
-    }
+    if (result.success && result.path) {
+      const updateResult = await updateProfile({
+        passport_url: result.path,
+      });
 
-    try {
-      // Convert to base64
-      const reader = new FileReader();
-      reader.onload = async () => {
-        const base64Url = reader.result as string;
-
-        // Update local state immediately
-        setAccountInfo((prev) => ({ ...prev, avatar: base64Url }));
-
-        try {
-          const response = await fetch("/api/profiles/me", {
-            method: "PATCH",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ avatar_url: base64Url }),
-          });
-
-          const result = await response.json();
-
-          if (!response.ok) {
-            throw new Error(result.error || "Failed to save avatar");
-          }
-
-          toast.success("Profile photo updated successfully!");
-        } catch (apiError: any) {
-          console.error("API error:", apiError);
-          toast.error(apiError.message || "Failed to save photo to server");
+      if (updateResult.success) {
+        if (result.signedUrl) {
+          setPassportSignedUrl(result.signedUrl);
         }
-      };
-      reader.readAsDataURL(file);
-    } catch (error) {
-      console.error("Avatar upload error:", error);
-      toast.error("Failed to upload photo");
+        await fetchProfile();
+      } else {
+        toast.error("Passport uploaded but failed to update profile");
+      }
     }
   };
 
   const handleSaveAccountInfo = async (e: React.FormEvent) => {
     e.preventDefault();
+    setIsSavingAccount(true);
 
-    try {
-      const response = await fetch("/api/profiles/me", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          full_name: `${accountInfo.firstName} ${accountInfo.lastName}`.trim(),
-          phone: accountInfo.phone,
-        }),
-      });
+    const fullName = `${accountInfo.firstName} ${accountInfo.lastName}`.trim();
+    const res = await updateProfile({
+      full_name: fullName,
+      email: accountInfo.email.trim(),
+      phone: accountInfo.phone.trim(),
+      specialty: accountInfo.specialty.trim(),
+      license_number: accountInfo.license.trim(),
+      experience_years: accountInfo.experience.trim(),
+      qualifications: accountInfo.qualifications.trim(),
+    });
 
-      const result = await response.json();
+    setIsSavingAccount(false);
 
-      if (!response.ok) {
-        throw new Error(result.error || "Failed to update account information");
-      }
-
+    if (res.success) {
       toast.success("Account information updated successfully!");
-    } catch (error: any) {
-      console.error("Update error:", error);
-      toast.error(error.message || "Failed to update account information");
+    } else {
+      toast.error(res.error || "Failed to update account information");
     }
   };
 
@@ -171,52 +196,82 @@ export default function DoctorSettingsPage() {
     0,
   );
 
-  // 4. Meeting Link State
-  const [meetingLink, setMeetingLink] = useState(
-    "https://meet.google.com/dr-adeyemi-consult",
-  );
-
-  const handleSaveMeetingLink = (e: React.FormEvent) => {
+  const handleSaveMeetingLink = async (e: React.FormEvent) => {
     e.preventDefault();
-    toast.success("Meeting link saved successfully!");
+    setIsSavingMeetingLink(true);
+
+    const res = await updateProfile({
+      default_meeting_link: meetingLink.trim(),
+    });
+
+    setIsSavingMeetingLink(false);
+
+    if (res.success) {
+      toast.success("Meeting link saved successfully!");
+    } else {
+      toast.error(res.error || "Failed to save meeting link");
+    }
   };
 
   return (
     <div className="max-w-5xl mx-auto space-y-6 pb-12">
-      {/* Toast Notification */}
-      {/* Hidden File Input for Avatar */}
+      {/* Hidden File Input for Passport */}
       <input
         type="file"
         ref={fileInputRef}
-        onChange={handleAvatarChange}
-        accept="image/*"
+        onChange={handlePassportChange}
+        accept="image/jpeg,image/png"
         className="hidden"
       />
 
       {/* CARD 1: Account Information */}
-      <section className="bg-white rounded-2xl p-6 md:p-8 border border-slate-100 shadow-xs">
+      <section className="bg-white rounded-2xl p-6 md:p-8 border border-slate-100 shadow-xs relative">
+        {isLoadingProfile && (
+          <div className="absolute inset-0 bg-white/70 backdrop-blur-[1px] rounded-2xl flex items-center justify-center z-10">
+            <div className="flex items-center gap-2 text-slate-500 font-medium text-sm">
+              <Loader2 className="w-5 h-5 animate-spin text-[#0149ff]" />
+              Loading profile details...
+            </div>
+          </div>
+        )}
+
         <h2 className="text-lg md:text-xl font-bold text-slate-900 mb-6">
           Account Information
         </h2>
 
         <form onSubmit={handleSaveAccountInfo} className="space-y-6">
           <div className="flex flex-col md:flex-row gap-6 md:gap-8 items-start">
-            {/* Avatar Column */}
+            {/* Passport Photo Column */}
             <div className="flex flex-col items-center shrink-0 mx-auto md:mx-0">
-              <div className="relative w-24 h-24 rounded-full overflow-hidden border-2 border-slate-100 shadow-inner group">
-                <Image
-                  src={accountInfo.avatar}
-                  alt={accountInfo.firstName}
-                  fill
-                  className="object-cover"
-                />
+              <div className="relative w-24 h-24 rounded-full overflow-hidden border-2 border-slate-200 shadow-sm bg-slate-100 flex items-center justify-center">
+                {isUploadingPassport ? (
+                  <div className="flex flex-col items-center gap-1 text-slate-500 text-xs">
+                    <Loader2 className="w-6 h-6 animate-spin text-[#0149ff]" />
+                    Uploading...
+                  </div>
+                ) : passportSignedUrl ? (
+                  <Image
+                    src={passportSignedUrl}
+                    alt="Passport Photo"
+                    fill
+                    className="object-cover"
+                  />
+                ) : (
+                  <div className="flex flex-col items-center gap-1 text-slate-400 p-2 text-center">
+                    <Upload className="w-6 h-6" />
+                    <span className="text-[10px] font-medium leading-tight">
+                      No Passport
+                    </span>
+                  </div>
+                )}
               </div>
               <button
                 type="button"
+                disabled={isUploadingPassport}
                 onClick={() => fileInputRef.current?.click()}
-                className="mt-3 text-xs md:text-sm font-semibold text-[#0149ff] hover:text-blue-700 hover:underline transition-colors focus:outline-none"
+                className="mt-3 text-xs md:text-sm font-semibold text-[#0149ff] hover:text-blue-700 hover:underline transition-colors focus:outline-none disabled:opacity-50"
               >
-                Change Photo
+                {passportSignedUrl ? "Change Photo" : "Upload Photo"}
               </button>
             </div>
 
@@ -372,9 +427,11 @@ export default function DoctorSettingsPage() {
           <div className="flex justify-end pt-2">
             <button
               type="submit"
-              className="bg-[#f80400] hover:bg-[#d80300] text-white px-7 py-2.5 rounded-xl text-sm font-semibold transition-all shadow-xs active:scale-[0.99]"
+              disabled={isSavingAccount || isLoadingProfile}
+              className="bg-[#f80400] hover:bg-[#d80300] disabled:opacity-50 text-white px-7 py-2.5 rounded-xl text-sm font-semibold transition-all shadow-xs active:scale-[0.99] inline-flex items-center gap-2"
             >
-              Save Changes
+              {isSavingAccount && <Loader2 className="w-4 h-4 animate-spin" />}
+              {isSavingAccount ? "Saving..." : "Save Changes"}
             </button>
           </div>
         </form>
@@ -532,9 +589,13 @@ export default function DoctorSettingsPage() {
           <div className="flex justify-end pt-1">
             <button
               type="submit"
-              className="bg-[#f80400] hover:bg-[#d80300] text-white px-7 py-2.5 rounded-xl text-sm font-semibold transition-all shadow-xs active:scale-[0.99]"
+              disabled={isSavingMeetingLink || isLoadingProfile}
+              className="bg-[#f80400] hover:bg-[#d80300] disabled:opacity-50 text-white px-7 py-2.5 rounded-xl text-sm font-semibold transition-all shadow-xs active:scale-[0.99] inline-flex items-center gap-2"
             >
-              Save Changes
+              {isSavingMeetingLink && (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              )}
+              {isSavingMeetingLink ? "Saving..." : "Save Changes"}
             </button>
           </div>
         </form>

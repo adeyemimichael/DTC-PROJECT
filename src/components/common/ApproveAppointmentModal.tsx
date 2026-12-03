@@ -32,6 +32,8 @@ export function ApproveAppointmentModal({
 
   if (!isOpen || !appointment) return null;
 
+  const defaultMeetingLink = appointment.defaultMeetingLink || '';
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!meetingLink.trim()) return;
@@ -103,10 +105,10 @@ export function ApproveAppointmentModal({
                 <label className="block text-xs font-semibold text-slate-700">
                   Google Meet / Zoom Link <span className="text-primary-red">*</span>
                 </label>
-                {!meetingLink && (
+                {!meetingLink && defaultMeetingLink && (
                   <button
                     type="button"
-                    onClick={() => setMeetingLink('https://meet.google.com/dr-stephen-consult')}
+                    onClick={() => setMeetingLink(defaultMeetingLink)}
                     className="text-xs font-semibold text-primary-blue hover:underline cursor-pointer"
                   >
                     Use default link

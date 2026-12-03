@@ -37,6 +37,7 @@ export interface AppointmentData {
   isVirtual?: boolean;
   patientUploadId?: string;
   meetLink?: string;
+  defaultMeetingLink?: string;
   type: string;
   patientId: string; // Truncated display ID shown in the UI
   rawPatientId: string; // Full UUID used for API calls (vitals, documents)

@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import { usePathname } from 'next/navigation';
 
 export interface UserProfile {
   id: string;
@@ -16,6 +17,11 @@ export interface UserProfile {
   next_of_kin_relationship?: string | null;
   passport_url?: string | null;
   status?: string | null;
+  specialty?: string | null;
+  license_number?: string | null;
+  experience_years?: string | null;
+  qualifications?: string | null;
+  default_meeting_link?: string | null;
   created_at?: string;
   updated_at?: string;
 }
@@ -24,6 +30,7 @@ export interface UpdateProfileInput {
   full_name?: string;
   phone?: string;
   avatar_url?: string;
+  email?: string;
   date_of_birth?: string | null;
   gender?: "male" | "female" | "other" | string | null;
   blood_group?: string | null;
@@ -32,9 +39,20 @@ export interface UpdateProfileInput {
   next_of_kin_phone?: string | null;
   next_of_kin_relationship?: string | null;
   passport_url?: string | null;
+  specialty?: string | null;
+  license_number?: string | null;
+  experience_years?: string | null;
+  qualifications?: string | null;
+  default_meeting_link?: string | null;
 }
 
-export function useProfile() {
+export function useProfile(target?: "patient" | "clinician") {
+  const pathname = usePathname();
+  const resolvedTarget =
+    target ?? (pathname?.startsWith('/doctor') ? 'clinician' : 'patient');
+  const endpoint =
+    resolvedTarget === 'clinician' ? '/api/clinicians/me' : '/api/patients/me';
+
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -44,7 +62,7 @@ export function useProfile() {
     setError(null);
 
     try {
-      const response = await fetch('/api/profiles/me', {
+      const response = await fetch(endpoint, {
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',
@@ -64,13 +82,13 @@ export function useProfile() {
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [endpoint]);
 
   const updateProfile = async (
     input: UpdateProfileInput
   ): Promise<{ success: boolean; data?: Partial<UserProfile>; error?: string }> => {
     try {
-      const response = await fetch('/api/settings/me', {
+      const response = await fetch(endpoint, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -84,10 +102,15 @@ export function useProfile() {
         return { success: false, error: result.error || 'Failed to update profile' };
       }
 
-      const { profile: updatedProfileRow, patient: updatedPatientRow } = result.data || {};
+      const {
+        profile: updatedProfileRow,
+        patient: updatedPatientRow,
+        clinician: updatedClinicianRow,
+      } = result.data || {};
       const flattenedUpdated: Partial<UserProfile> = {
         ...(updatedProfileRow || {}),
         ...(updatedPatientRow || {}),
+        ...(updatedClinicianRow || {}),
       };
 
       setProfile((prev) => (prev ? { ...prev, ...flattenedUpdated } : null));
