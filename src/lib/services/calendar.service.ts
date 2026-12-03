@@ -23,7 +23,10 @@ export interface CalendarEventOptions {
  * Format a Date object into UTC string for iCalendar: YYYYMMDDTHHMMSSZ
  */
 function formatUtcIcs(date: Date): string {
-  return date.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+  return date
+    .toISOString()
+    .replace(/[-:]/g, "")
+    .replace(/\.\d{3}/, "");
 }
 
 /**
@@ -40,14 +43,15 @@ function escapeIcsText(str: string): string {
 
 export function generateAppointmentIcs(options: CalendarEventOptions): string {
   const startDate = new Date(options.scheduledAt);
-  const duration = options.durationMinutes || 45;
+  const duration = options.durationMinutes || 60;
   const endDate = new Date(startDate.getTime() + duration * 60 * 1000);
   const nowDate = new Date();
 
   const uid = `appointment-${options.appointmentId}@dtctelemedicine.com`;
   const sequence = options.sequence ?? 0;
   const method = options.method || "REQUEST";
-  const status = options.status || (method === "CANCEL" ? "CANCELLED" : "CONFIRMED");
+  const status =
+    options.status || (method === "CANCEL" ? "CANCELLED" : "CONFIRMED");
 
   const startUtc = formatUtcIcs(startDate);
   const endUtc = formatUtcIcs(endDate);
@@ -55,20 +59,26 @@ export function generateAppointmentIcs(options: CalendarEventOptions): string {
 
   const summary = escapeIcsText(options.summary);
   const description = escapeIcsText(options.description);
-  const location = options.meetingLink ? escapeIcsText(options.meetingLink) : "Online Video Consultation";
+  const location = options.meetingLink
+    ? escapeIcsText(options.meetingLink)
+    : "Online Video Consultation";
 
   // Build attendees
   const attendeeLines: string[] = [];
   if (options.doctorEmail) {
-    const docName = options.doctorName ? escapeIcsText(options.doctorName) : "Doctor";
+    const docName = options.doctorName
+      ? escapeIcsText(options.doctorName)
+      : "Doctor";
     attendeeLines.push(
-      `ATTENDEE;ROLE=REQ-PARTICIPANT;PARTSTAT=ACCEPTED;CN=${docName}:mailto:${options.doctorEmail}`
+      `ATTENDEE;ROLE=REQ-PARTICIPANT;PARTSTAT=ACCEPTED;CN=${docName}:mailto:${options.doctorEmail}`,
     );
   }
   if (options.patientEmail) {
-    const patName = options.patientName ? escapeIcsText(options.patientName) : "Patient";
+    const patName = options.patientName
+      ? escapeIcsText(options.patientName)
+      : "Patient";
     attendeeLines.push(
-      `ATTENDEE;ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;CN=${patName}:mailto:${options.patientEmail}`
+      `ATTENDEE;ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;CN=${patName}:mailto:${options.patientEmail}`,
     );
   }
 
@@ -99,7 +109,7 @@ export function generateAppointmentIcs(options: CalendarEventOptions): string {
       "TRIGGER:-PT30M",
       "ACTION:DISPLAY",
       "DESCRIPTION:Reminder: Your consultation starts in 30 minutes",
-      "END:VALARM"
+      "END:VALARM",
     );
   }
 

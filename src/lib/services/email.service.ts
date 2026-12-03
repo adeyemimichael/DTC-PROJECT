@@ -118,7 +118,7 @@ export async function sendAppointmentConfirmedEmails(params: {
   const icsString = generateAppointmentIcs({
     appointmentId: params.appointmentId,
     scheduledAt: params.scheduledAt,
-    durationMinutes: 45,
+    durationMinutes: 60,
     summary: `Consultation: ${patName} & Dr. ${docName}`,
     description: `Online consultation on DTC Telemedicine.\nMeeting Link: ${meetLink}\nPatient: ${patName}\nDoctor: Dr. ${docName}`,
     meetingLink: meetLink,
