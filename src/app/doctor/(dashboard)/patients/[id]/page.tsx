@@ -16,7 +16,7 @@ import {
   AlertCircle,
   Loader2,
 } from "lucide-react";
-import { PatientData, MedicalRecordItem } from "@/data/patientsData";
+import { PatientData, MedicalRecordItem, VisitHistoryItem } from "@/data/patientsData";
 import {
   formatPatientSince,
   formatPatientStatus,
@@ -25,46 +25,76 @@ import {
   usePatients,
 } from "@/src/hooks/usePatients";
 import { usePatientDetailModals } from "@/context/PatientDetailModalsContext";
+import {
+  computeAppointmentSummary,
+  formatAppointmentShortDate,
+} from "@/lib/utils/appointmentSummary";
 
 export default function PatientDetailsPage() {
   const params = useParams();
   const patientId = (params?.id as string) || "1";
   const {
-    patients,
-    fetchPatients,
+    selectedPatient,
+    fetchPatientById,
     fetchPatientVitals,
     fetchPatientMedicalRecords,
     fetchPatientUploads,
+    fetchPatientAppointments,
     vitals,
     medicalRecords,
     patientUploads,
-    isLoadingPatients,
+    patientAppointments,
+    isLoadingSelectedPatient,
     isLoadingMedicalRecords,
     isLoadingPatientUploads,
-    patientsError,
+    selectedPatientError,
   } = usePatients();
 
   useEffect(() => {
-    void fetchPatients();
-  }, [fetchPatients]);
-
-  useEffect(() => {
     if (patientId) {
+      void fetchPatientById(patientId);
       void fetchPatientVitals(patientId);
       void fetchPatientMedicalRecords(patientId);
       void fetchPatientUploads(patientId);
+      void fetchPatientAppointments(patientId);
     }
   }, [
+    fetchPatientAppointments,
+    fetchPatientById,
     fetchPatientMedicalRecords,
     fetchPatientUploads,
     fetchPatientVitals,
     patientId,
   ]);
 
-  // The live patient record from the roster fetch. Used by the `patient` view
-  // model below and by the loading/not-found guards. No mock fallback.
-  const livePatientRecord =
-    patients.find((record) => record.id === patientId) ?? null;
+  // The live patient record fetched by ID (?id=...). No mock fallback.
+  const livePatientRecord = selectedPatient;
+
+  const visitSummary = useMemo(
+    () => computeAppointmentSummary(patientAppointments),
+    [patientAppointments],
+  );
+
+  const visitHistory: VisitHistoryItem[] = useMemo(() => {
+    return patientAppointments
+      .filter((apt) => apt.status === "completed")
+      .sort(
+        (a, b) =>
+          new Date(b.scheduled_at).getTime() - new Date(a.scheduled_at).getTime(),
+      )
+      .map((apt) => {
+        const d = new Date(apt.scheduled_at);
+        return {
+          date: Number.isNaN(d.getTime())
+            ? "—"
+            : d.toLocaleDateString("en-US", { month: "short", day: "numeric" }),
+          year: Number.isNaN(d.getTime()) ? "" : String(d.getFullYear()),
+          title: apt.services?.name || "Consultation",
+          summary:
+            apt.completion_note || apt.reason || "Consultation completed.",
+        };
+      });
+  }, [patientAppointments]);
 
   const patient: PatientData = useMemo(() => {
     if (!livePatientRecord) {
@@ -78,6 +108,14 @@ export default function PatientDetailsPage() {
         contact: "—",
         address: "—",
         condition: "—",
+        summary: {
+          totalVisits: visitSummary.total_visits,
+          lastVisit: formatAppointmentShortDate(visitSummary.last_visit),
+          nextAppointment: formatAppointmentShortDate(
+            visitSummary.next_appointment,
+          ),
+        },
+        visitHistory,
       };
     }
 
@@ -97,8 +135,16 @@ export default function PatientDetailsPage() {
       address: livePatientRecord.address ?? "—",
       since: formatPatientSince(livePatientRecord.created_at),
       condition: formatPatientStatus(livePatientRecord.status),
+      summary: {
+        totalVisits: visitSummary.total_visits,
+        lastVisit: formatAppointmentShortDate(visitSummary.last_visit),
+        nextAppointment: formatAppointmentShortDate(
+          visitSummary.next_appointment,
+        ),
+      },
+      visitHistory,
     };
-  }, [livePatientRecord, patientId]);
+  }, [livePatientRecord, patientId, visitHistory, visitSummary]);
 
   const latestVital = vitals[0] ?? null;
 
@@ -268,7 +314,7 @@ export default function PatientDetailsPage() {
   const { openAddNoteModal, openMessageModal, openRecordViewer } =
     usePatientDetailModals();
 
-  if (isLoadingPatients) {
+  if (isLoadingSelectedPatient) {
     return (
       <div className="max-w-5xl mx-auto space-y-6 pb-12">
         <div>
@@ -306,7 +352,7 @@ export default function PatientDetailsPage() {
             Patient not found
           </h2>
           <p className="text-sm text-slate-500 font-normal">
-            {patientsError || "We couldn't find this patient's records."}
+            {selectedPatientError || "We couldn't find this patient's records."}
           </p>
         </div>
       </div>

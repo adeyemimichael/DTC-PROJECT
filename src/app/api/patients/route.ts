@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { computeAppointmentSummary } from "@/lib/utils/appointmentSummary";
 
-export async function GET() {
+export async function GET(request: Request) {
   const supabase = await createClient();
 
   try {
@@ -32,9 +33,11 @@ export async function GET() {
       );
     }
 
-    // 4. Fetch profiles that strictly have a patient record
-    const { data: profilesWithPatients, error: fetchError } =
-      await supabase.from("profiles").select(`
+    const { searchParams } = new URL(request.url);
+    const patientId = searchParams.get("id");
+
+    // 4. Fetch profiles that strictly have a patient record (all or single ?id=...)
+    let query = supabase.from("profiles").select(`
         id,
         full_name,
         phone,
@@ -51,27 +54,55 @@ export async function GET() {
           next_of_kin_phone,
           next_of_kin_relationship,
           passport_url,
-          status
+          status,
+          appointments (
+            id,
+            scheduled_at,
+            status
+          )
         )
       `);
+
+    if (patientId) {
+      query = query.eq("id", patientId);
+    }
+
+    const { data: profilesWithPatients, error: fetchError } = await query;
 
     if (fetchError) {
       return NextResponse.json({ error: fetchError.message }, { status: 500 });
     }
 
-    // 5. Flatten the data structure
+    // 5. Flatten the data structure & compute visit summary from appointments
     const flattenedPatients = profilesWithPatients.map((profile) => {
       const patientData = Array.isArray(profile.patients)
         ? profile.patients[0]
         : profile.patients;
 
       const { patients, ...profileDetails } = profile;
+      const { appointments = [], ...patientDetails } = (patientData || {}) as Record<
+        string,
+        any
+      >;
+      const visitSummary = computeAppointmentSummary(appointments);
 
       return {
         ...profileDetails,
-        ...patientData,
+        ...patientDetails,
+        ...visitSummary,
       };
     });
+
+    if (patientId) {
+      if (flattenedPatients.length === 0) {
+        return NextResponse.json(
+          { error: "Patient not found" },
+          { status: 404 },
+        );
+      }
+
+      return NextResponse.json({ data: flattenedPatients[0] }, { status: 200 });
+    }
 
     return NextResponse.json({ data: flattenedPatients }, { status: 200 });
   } catch (err) {

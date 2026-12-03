@@ -1,79 +1,9 @@
 import { useCallback, useState } from "react";
 import { getSignedUrl } from "@/lib/utils/storage";
 import type { VitalRecord } from "./useVitals";
+import type { Appointment } from "@/lib/types/appointment";
 
-export const getAgeFromDob = (dateOfBirth?: string | null): number | null => {
-  if (!dateOfBirth) return null;
-
-  const birthDate = new Date(dateOfBirth);
-  if (Number.isNaN(birthDate.getTime())) return null;
-
-  const today = new Date();
-  let age = today.getFullYear() - birthDate.getFullYear();
-  const monthDifference = today.getMonth() - birthDate.getMonth();
-
-  if (monthDifference < 0 || (monthDifference === 0 && today.getDate() < birthDate.getDate())) {
-    age -= 1;
-  }
-
-  return age;
-};
-
-export const resolveValue = <T,>(value: T | null | undefined, fallback: T): T => {
-  if (value === null || value === undefined || value === "") {
-    return fallback;
-  }
-
-  return value;
-};
-
-export const getPrimaryImage = (
-  value: { avatar_url?: string | null; passport_url?: string | null } | null | undefined,
-  fallback = "",
-): string => {
-  if (!value) return fallback;
-
-  return value.avatar_url ?? value.passport_url ?? fallback;
-};
-
-const resolveStoragePathUrl = async (
-  value: string | null | undefined,
-  bucket: "avatars" | "passports" | "patient-uploads" | "medical-documents",
-): Promise<string | null> => {
-  if (!value) return null;
-  if (/^https?:\/\//.test(value)) return value;
-
-  return getSignedUrl(bucket, value);
-};
-
-export const formatPatientSince = (createdAt?: string | null): string => {
-  if (!createdAt) return "Recently";
-
-  const date = new Date(createdAt);
-  if (Number.isNaN(date.getTime())) {
-    return "Recently";
-  }
-
-  return new Intl.DateTimeFormat("en-US", {
-    month: "long",
-    year: "numeric",
-  }).format(date);
-};
-
-export const formatPatientStatus = (status?: string | null): string => {
-  if (!status) return "No active condition recorded";
-
-  switch (status) {
-    case "active":
-      return "Active patient";
-    case "pending_payment":
-      return "Pending payment";
-    case "inactive":
-      return "Inactive patient";
-    default:
-      return status;
-  }
-};
+// ─── Types ────────────────────────────────────────────────────────────────────
 
 export interface PatientRecord {
   id: string;
@@ -93,6 +23,9 @@ export interface PatientRecord {
   next_of_kin_relationship?: string | null;
   passport_url?: string | null;
   status?: string | null;
+  total_visits?: number;
+  last_visit?: string | null;
+  next_appointment?: string | null;
 }
 
 export interface PatientMedicalRecord {
@@ -122,70 +55,181 @@ export interface PatientUploadRecord {
   signedUrl?: string | null;
 }
 
+// ─── Helpers & Formatters ─────────────────────────────────────────────────────
+
+export const getAgeFromDob = (dateOfBirth?: string | null): number | null => {
+  if (!dateOfBirth) return null;
+
+  const birthDate = new Date(dateOfBirth);
+  if (Number.isNaN(birthDate.getTime())) return null;
+
+  const today = new Date();
+  let age = today.getFullYear() - birthDate.getFullYear();
+  const monthDiff = today.getMonth() - birthDate.getMonth();
+
+  if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birthDate.getDate())) {
+    age -= 1;
+  }
+
+  return age;
+};
+
+export const getPrimaryImage = (
+  value: { avatar_url?: string | null; passport_url?: string | null } | null | undefined,
+  fallback = "",
+): string => {
+  if (!value) return fallback;
+  return value.avatar_url ?? value.passport_url ?? fallback;
+};
+
+export const formatPatientSince = (createdAt?: string | null): string => {
+  if (!createdAt) return "Recently";
+
+  const date = new Date(createdAt);
+  if (Number.isNaN(date.getTime())) return "Recently";
+
+  return new Intl.DateTimeFormat("en-US", {
+    month: "long",
+    year: "numeric",
+  }).format(date);
+};
+
+export const formatPatientStatus = (status?: string | null): string => {
+  if (!status) return "No active condition recorded";
+
+  switch (status) {
+    case "active":
+      return "Active patient";
+    case "pending_payment":
+      return "Pending payment";
+    case "inactive":
+      return "Inactive patient";
+    default:
+      return status;
+  }
+};
+
+type StorageBucket = "avatars" | "passports" | "patient-uploads" | "medical-documents";
+
+const resolveStoragePathUrl = async (
+  value: string | null | undefined,
+  bucket: StorageBucket,
+): Promise<string | null> => {
+  if (!value) return null;
+  if (/^https?:\/\//.test(value)) return value;
+  return getSignedUrl(bucket, value);
+};
+
+const resolvePatientMediaUrls = async (
+  patient: PatientRecord,
+): Promise<PatientRecord> => {
+  const [avatarUrl, passportUrl] = await Promise.all([
+    resolveStoragePathUrl(patient.avatar_url, "avatars"),
+    resolveStoragePathUrl(patient.passport_url, "passports"),
+  ]);
+
+  return {
+    ...patient,
+    avatar_url: avatarUrl ?? patient.avatar_url ?? null,
+    passport_url: passportUrl ?? patient.passport_url ?? null,
+  };
+};
+
+async function fetchApiData<T>(url: string, fallbackError: string): Promise<T> {
+  const response = await fetch(url, {
+    method: "GET",
+    headers: { "Content-Type": "application/json" },
+  });
+
+  const result = await response.json();
+  if (!response.ok) {
+    throw new Error(result.error || fallbackError);
+  }
+
+  return result.data as T;
+}
+
+// ─── Hook ─────────────────────────────────────────────────────────────────────
+
 export function usePatients() {
   const [patients, setPatients] = useState<PatientRecord[]>([]);
   const [selectedPatient, setSelectedPatient] = useState<PatientRecord | null>(null);
   const [vitals, setVitals] = useState<VitalRecord[]>([]);
   const [medicalRecords, setMedicalRecords] = useState<PatientMedicalRecord[]>([]);
   const [patientUploads, setPatientUploads] = useState<PatientUploadRecord[]>([]);
+  const [patientAppointments, setPatientAppointments] = useState<Appointment[]>([]);
 
   const [isLoadingPatients, setIsLoadingPatients] = useState<boolean>(true);
+  const [isLoadingSelectedPatient, setIsLoadingSelectedPatient] = useState<boolean>(true);
   const [isLoadingVitals, setIsLoadingVitals] = useState<boolean>(false);
   const [isLoadingMedicalRecords, setIsLoadingMedicalRecords] = useState<boolean>(false);
   const [isLoadingPatientUploads, setIsLoadingPatientUploads] = useState<boolean>(false);
+  const [isLoadingPatientAppointments, setIsLoadingPatientAppointments] = useState<boolean>(false);
+
   const [patientsError, setPatientsError] = useState<string | null>(null);
+  const [selectedPatientError, setSelectedPatientError] = useState<string | null>(null);
   const [vitalsError, setVitalsError] = useState<string | null>(null);
   const [medicalRecordsError, setMedicalRecordsError] = useState<string | null>(null);
   const [patientUploadsError, setPatientUploadsError] = useState<string | null>(null);
+  const [patientAppointmentsError, setPatientAppointmentsError] = useState<string | null>(null);
 
   const fetchPatients = useCallback(async () => {
     setIsLoadingPatients(true);
     setPatientsError(null);
 
     try {
-      const response = await fetch("/api/patients", {
-        method: "GET",
-        headers: {
-          "Content-Type": "application/json",
-        },
-      });
-
-      const result = await response.json();
-
-      if (!response.ok) {
-        throw new Error(result.error || "Failed to fetch patients");
-      }
-
-      const patientList = Array.isArray(result.data) ? result.data : [];
-
+      const data = await fetchApiData<PatientRecord[]>(
+        "/api/patients",
+        "Failed to fetch patients",
+      );
+      const patientList = Array.isArray(data) ? data : [];
       const resolvedPatients = await Promise.all(
-        patientList.map(async (patient: PatientRecord) => {
-          const avatarUrl = patient.avatar_url
-            ? await resolveStoragePathUrl(patient.avatar_url, "avatars")
-            : null;
-          const passportUrl = patient.passport_url
-            ? await resolveStoragePathUrl(patient.passport_url, "passports")
-            : null;
-
-          return {
-            ...patient,
-            avatar_url: avatarUrl ?? patient.avatar_url ?? null,
-            passport_url: passportUrl ?? patient.passport_url ?? null,
-          };
-        }),
+        patientList.map(resolvePatientMediaUrls),
       );
 
       setPatients(resolvedPatients);
       return resolvedPatients;
     } catch (err: unknown) {
-      const message =
-        err instanceof Error ? err.message : "An error occurred while fetching patients";
-
-      setPatientsError(message);
+      setPatientsError(
+        err instanceof Error ? err.message : "An error occurred while fetching patients",
+      );
       setPatients([]);
       return [];
     } finally {
       setIsLoadingPatients(false);
+    }
+  }, []);
+
+  const fetchPatientById = useCallback(async (patientId: string) => {
+    if (!patientId) {
+      setSelectedPatient(null);
+      setSelectedPatientError(null);
+      setIsLoadingSelectedPatient(false);
+      return null;
+    }
+
+    setIsLoadingSelectedPatient(true);
+    setSelectedPatientError(null);
+
+    try {
+      const rawPatient = await fetchApiData<PatientRecord | null>(
+        `/api/patients?id=${encodeURIComponent(patientId)}`,
+        "Failed to fetch patient",
+      );
+      const resolvedPatient = rawPatient
+        ? await resolvePatientMediaUrls(rawPatient)
+        : null;
+
+      setSelectedPatient(resolvedPatient);
+      return resolvedPatient;
+    } catch (err: unknown) {
+      setSelectedPatientError(
+        err instanceof Error ? err.message : "An error occurred while fetching patient",
+      );
+      setSelectedPatient(null);
+      return null;
+    } finally {
+      setIsLoadingSelectedPatient(false);
     }
   }, []);
 
@@ -200,32 +244,17 @@ export function usePatients() {
     setVitalsError(null);
 
     try {
-      const response = await fetch(
+      const data = await fetchApiData<VitalRecord[]>(
         `/api/patients/vitals?patient_id=${encodeURIComponent(patientId)}`,
-        {
-          method: "GET",
-          headers: {
-            "Content-Type": "application/json",
-          },
-        },
+        "Failed to fetch patient vitals",
       );
-
-      const result = await response.json();
-
-      if (!response.ok) {
-        throw new Error(result.error || "Failed to fetch patient vitals");
-      }
-
-      const patientVitals = Array.isArray(result.data) ? result.data : [];
-      setVitals(patientVitals);
-      return patientVitals;
+      const list = Array.isArray(data) ? data : [];
+      setVitals(list);
+      return list;
     } catch (err: unknown) {
-      const message =
-        err instanceof Error
-          ? err.message
-          : "An error occurred while fetching patient vitals";
-
-      setVitalsError(message);
+      setVitalsError(
+        err instanceof Error ? err.message : "An error occurred while fetching patient vitals",
+      );
       setVitals([]);
       return [];
     } finally {
@@ -244,26 +273,13 @@ export function usePatients() {
     setMedicalRecordsError(null);
 
     try {
-      const response = await fetch(
+      const data = await fetchApiData<PatientMedicalRecord[]>(
         `/api/patients/medical-documents?patient_id=${encodeURIComponent(patientId)}`,
-        {
-          method: "GET",
-          headers: {
-            "Content-Type": "application/json",
-          },
-        },
+        "Failed to fetch patient medical records",
       );
-
-      const result = await response.json();
-
-      if (!response.ok) {
-        throw new Error(result.error || "Failed to fetch patient medical records");
-      }
-
-      const patientMedicalRecords = Array.isArray(result.data) ? result.data : [];
-
+      const list = Array.isArray(data) ? data : [];
       const recordsWithSignedUrl = await Promise.all(
-        patientMedicalRecords.map(async (record: PatientMedicalRecord) => ({
+        list.map(async (record) => ({
           ...record,
           signedUrl: await getSignedUrl("medical-documents", record.pdf_storage_path),
         })),
@@ -272,12 +288,11 @@ export function usePatients() {
       setMedicalRecords(recordsWithSignedUrl);
       return recordsWithSignedUrl;
     } catch (err: unknown) {
-      const message =
+      setMedicalRecordsError(
         err instanceof Error
           ? err.message
-          : "An error occurred while fetching patient medical records";
-
-      setMedicalRecordsError(message);
+          : "An error occurred while fetching patient medical records",
+      );
       setMedicalRecords([]);
       return [];
     } finally {
@@ -296,26 +311,13 @@ export function usePatients() {
     setPatientUploadsError(null);
 
     try {
-      const response = await fetch(
+      const data = await fetchApiData<PatientUploadRecord[]>(
         `/api/patients/uploads?patient_id=${encodeURIComponent(patientId)}`,
-        {
-          method: "GET",
-          headers: {
-            "Content-Type": "application/json",
-          },
-        },
+        "Failed to fetch patient uploads",
       );
-
-      const result = await response.json();
-
-      if (!response.ok) {
-        throw new Error(result.error || "Failed to fetch patient uploads");
-      }
-
-      const uploads = Array.isArray(result.data) ? result.data : [];
-
+      const list = Array.isArray(data) ? data : [];
       const uploadsWithSignedUrl = await Promise.all(
-        uploads.map(async (upload: PatientUploadRecord) => ({
+        list.map(async (upload) => ({
           ...upload,
           signedUrl: await getSignedUrl("patient-uploads", upload.storage_path),
         })),
@@ -324,10 +326,9 @@ export function usePatients() {
       setPatientUploads(uploadsWithSignedUrl);
       return uploadsWithSignedUrl;
     } catch (err: unknown) {
-      const message =
-        err instanceof Error ? err.message : "An error occurred while fetching patient uploads";
-
-      setPatientUploadsError(message);
+      setPatientUploadsError(
+        err instanceof Error ? err.message : "An error occurred while fetching patient uploads",
+      );
       setPatientUploads([]);
       return [];
     } finally {
@@ -335,28 +336,36 @@ export function usePatients() {
     }
   }, []);
 
-  const getPatientById = useCallback(
-    (patientId: string) => {
-      return patients.find((patient) => patient.id === patientId) || null;
-    },
-    [patients],
-  );
+  const fetchPatientAppointments = useCallback(async (patientId: string) => {
+    if (!patientId) {
+      setPatientAppointments([]);
+      setPatientAppointmentsError(null);
+      return [];
+    }
 
-  const loadPatientById = useCallback(
-    async (patientId: string) => {
-      const patient = getPatientById(patientId);
-      setSelectedPatient(patient);
+    setIsLoadingPatientAppointments(true);
+    setPatientAppointmentsError(null);
 
-      if (!patientId) {
-        setVitals([]);
-        return null;
-      }
-
-      const patientVitals = await fetchPatientVitals(patientId);
-      return patient ? { patient, vitals: patientVitals } : null;
-    },
-    [fetchPatientVitals, getPatientById],
-  );
+    try {
+      const data = await fetchApiData<Appointment[]>(
+        `/api/appointments?patient_id=${encodeURIComponent(patientId)}`,
+        "Failed to fetch patient appointments",
+      );
+      const list = Array.isArray(data) ? data : [];
+      setPatientAppointments(list);
+      return list;
+    } catch (err: unknown) {
+      setPatientAppointmentsError(
+        err instanceof Error
+          ? err.message
+          : "An error occurred while fetching patient appointments",
+      );
+      setPatientAppointments([]);
+      return [];
+    } finally {
+      setIsLoadingPatientAppointments(false);
+    }
+  }, []);
 
   const latestVital = vitals.length > 0 ? vitals[0] : null;
   const hasVitals = vitals.length > 0;
@@ -367,21 +376,26 @@ export function usePatients() {
     vitals,
     medicalRecords,
     patientUploads,
+    patientAppointments,
     latestVital,
     hasVitals,
     isLoadingPatients,
+    isLoadingSelectedPatient,
     isLoadingVitals,
     isLoadingMedicalRecords,
     isLoadingPatientUploads,
+    isLoadingPatientAppointments,
     patientsError,
+    selectedPatientError,
     vitalsError,
     medicalRecordsError,
     patientUploadsError,
+    patientAppointmentsError,
     fetchPatients,
+    fetchPatientById,
     fetchPatientVitals,
     fetchPatientMedicalRecords,
     fetchPatientUploads,
-    getPatientById,
-    loadPatientById,
+    fetchPatientAppointments,
   };
 }

@@ -5,6 +5,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { Search, ChevronRight } from 'lucide-react';
 import { formatPatientStatus, getAgeFromDob, getPrimaryImage, usePatients } from '@/src/hooks/usePatients';
+import { formatAppointmentShortDate } from '@/lib/utils/appointmentSummary';
 
 export default function DoctorPatientsPage() {
   const { patients, isLoadingPatients, patientsError, fetchPatients } = usePatients();
@@ -15,12 +16,10 @@ export default function DoctorPatientsPage() {
   }, [fetchPatients]);
 
   const filteredPatients = useMemo(() => {
-
-    // (visits count, last visit, next appointment) render as "—" rather than
-    // pulling sample data 
     const rosterPatients = patients.map((patient) => {
       const computedAge = patient.date_of_birth ? getAgeFromDob(patient.date_of_birth) : null;
       const avatarSource = getPrimaryImage(patient, '');
+      const visitsCount = patient.total_visits ?? 0;
 
       return {
         id: patient.id,
@@ -30,9 +29,9 @@ export default function DoctorPatientsPage() {
         age: computedAge ?? '—',
         bloodType: patient.blood_group ?? '—',
         condition: formatPatientStatus(patient.status),
-        visitsCount: '—',
-        lastVisit: '—',
-        nextAppointment: '—',
+        visitsCount,
+        lastVisit: formatAppointmentShortDate(patient.last_visit),
+        nextAppointment: formatAppointmentShortDate(patient.next_appointment),
       };
     });
 
@@ -111,7 +110,7 @@ export default function DoctorPatientsPage() {
                     {patient.name}
                   </h3>
                   <p className="text-sm text-slate-600 font-normal mt-0.5">
-                    {patient.gender}, {patient.age} · {patient.bloodType} · {patient.visitsCount} visits
+                    {patient.gender}, {patient.age} · {patient.bloodType} · {patient.visitsCount} {patient.visitsCount === 1 ? 'visit' : 'visits'}
                   </p>
                 </div>
               </div>
