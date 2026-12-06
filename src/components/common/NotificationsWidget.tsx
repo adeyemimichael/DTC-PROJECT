@@ -1,6 +1,7 @@
 'use client';
 
 import { Bell, Loader2 } from 'lucide-react';
+import Link from 'next/link';
 import { Card } from '../ui/Card';
 import { Badge } from '../ui/Badge';
 import { useNotifications } from '@/hooks/useNotifications';
@@ -21,8 +22,14 @@ function formatRelativeTime(dateString: string): string {
 }
 
 export function NotificationsWidget() {
-  const { notifications, unreadCount, isLoading, markAsRead, markAllAsRead } =
-    useNotifications();
+  const {
+    notifications,
+    unreadCount,
+    pagination,
+    isLoading,
+    markAsRead,
+    markAllAsRead,
+  } = useNotifications({ limit: 5 });
 
   return (
     <Card>
@@ -99,6 +106,17 @@ export function NotificationsWidget() {
               </span>
             </div>
           ))}
+
+          {pagination.total > notifications.length && (
+            <div className="pt-2 text-center">
+              <Link
+                href="/user/notifications"
+                className="text-xs font-semibold !text-primary-blue hover:underline"
+              >
+                View all {pagination.total} notifications
+              </Link>
+            </div>
+          )}
         </div>
       )}
     </Card>

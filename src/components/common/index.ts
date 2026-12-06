@@ -15,6 +15,7 @@ export { NextAppointmentCard } from './NextAppointmentCard';
 export { RecentActivityTimeline } from './RecentActivityTimeline';
 export { QuickActionsList } from './QuickActionsList';
 export { NotificationsWidget } from './NotificationsWidget';
+export { NotificationsCenter } from './NotificationsCenter';
 export { BookAppointmentModal } from './BookAppointmentModal';
 export { BookAppointmentButton } from './BookAppointmentButton';
 export { AppointmentDetailsModal } from './AppointmentDetailsModal';
