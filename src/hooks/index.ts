@@ -26,4 +26,8 @@ export type { BookAppointmentPayload } from './useAppointments';
 export { useDoctorAvailability } from './useDoctorAvailability';
 export type { TimeSlot, DayAvailability } from './useDoctorAvailability';
 export { useNotifications } from './useNotifications';
-export type { NotificationItem } from './useNotifications';
+export type {
+  NotificationItem,
+  NotificationPagination,
+  UseNotificationsOptions,
+} from './useNotifications';

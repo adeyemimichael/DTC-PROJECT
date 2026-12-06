@@ -1,11 +1,12 @@
 "use client";
 
 import { Bell, LogOut, Menu } from "lucide-react";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import Link from "next/link";
 import Image from "next/image";
 import toast from "react-hot-toast";
-import { useRouter } from "next/navigation";
 import { useProfile } from "@/hooks";
+import { useNotifications } from "@/hooks/useNotifications";
 import { getSignedUrl } from "@/lib/utils/storage";
 import { useEffect, useState } from "react";
 
@@ -17,7 +18,12 @@ export function DashboardHeader({ onMenuToggle }: DashboardHeaderProps) {
   const pathname = usePathname();
   const router = useRouter();
   const { profile, isLoading } = useProfile();
+  const { unreadCount } = useNotifications({ limit: 1 });
   const [avatarSignedUrl, setAvatarSignedUrl] = useState<string | null>(null);
+  const notificationsHref = pathname.startsWith("/doctor")
+    ? "/doctor/notifications"
+    : "/user/notifications";
+  const isNotificationsActive = pathname.includes("/notifications");
 
   // Generate signed URL for passport if it exists (private bucket)
   useEffect(() => {
@@ -35,6 +41,8 @@ export function DashboardHeader({ onMenuToggle }: DashboardHeaderProps) {
     if (path.includes("messages")) return "Messages";
     if (path.includes("medical-info")) return "Medical Info";
     if (path.includes("my-uploads")) return "My Uploads";
+    if (path.includes("notifications")) return "Notifications";
+    if (path.includes("payments")) return "Payments";
     if (path.includes("settings")) return "Settings";
     if (path.includes("help")) return "Help";
     return "Dashboard";
@@ -111,9 +119,26 @@ export function DashboardHeader({ onMenuToggle }: DashboardHeaderProps) {
             )}
           </span>
         </div>
-        <button className="relative p-2 text-slate-500 hover:text-gray-900 hover:bg-slate-50 rounded-full transition-colors duration-200 cursor-pointer">
+        <Link
+          href={notificationsHref}
+          aria-label={
+            unreadCount > 0
+              ? `Notifications (${unreadCount} unread)`
+              : "Notifications"
+          }
+          className={`relative p-2 rounded-full transition-colors duration-200 cursor-pointer ${
+            isNotificationsActive
+              ? "bg-secondary-blue !text-primary-blue"
+              : "!text-slate-500 hover:!text-gray-900 hover:bg-slate-50"
+          }`}
+        >
           <Bell className="h-5 w-5" />
-        </button>
+          {unreadCount > 0 && (
+            <span className="absolute top-1.5 right-1.5 min-w-[16px] h-4 px-1 rounded-full bg-primary-red text-white text-[10px] font-bold leading-4 text-center ring-2 ring-white">
+              {unreadCount > 9 ? "9+" : unreadCount}
+            </span>
+          )}
+        </Link>
 
         <button
           onClick={logout}
