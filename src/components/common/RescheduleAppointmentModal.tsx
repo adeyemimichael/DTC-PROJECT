@@ -85,7 +85,9 @@ export function RescheduleAppointmentModal({
               <span className="text-gray-500">Previously Scheduled</span>
               <span className="font-semibold text-gray-900">{appointment.date} · {appointment.time}</span>
             </div>
-            {appointment.cancellationReason && (
+            {(appointment.rawStatus === "cancelled" ||
+              appointment.rawStatus === "declined") &&
+              appointment.cancellationReason && (
               <div className="pt-2 border-t border-gray-200">
                 <span className="text-xs font-semibold text-rose-600 block">Cancellation / Decline Reason:</span>
                 <span className="text-xs text-gray-700">{appointment.cancellationReason}</span>

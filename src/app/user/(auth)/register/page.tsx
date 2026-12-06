@@ -17,6 +17,8 @@ import {
   EyeOff,
 } from "lucide-react";
 import { useAuth } from "@/hooks";
+import { validatePasswordStrength } from "@/lib/utils/password";
+import { PasswordChecklist } from "@/components/common/PasswordChecklist";
 
 // Registration steps definition
 const steps = [
@@ -139,8 +141,11 @@ const Register = () => {
 
     if (!formData.password) {
       newErrors.password = "Password is required";
-    } else if (formData.password.length < 8) {
-      newErrors.password = "Password must be at least 8 characters";
+    } else {
+      const strength = validatePasswordStrength(formData.password);
+      if (!strength.valid) {
+        newErrors.password = strength.errors[0];
+      }
     }
 
     if (!formData.confirmPassword) {
@@ -361,28 +366,31 @@ const Register = () => {
           {currentStep === 2 && (
             <form onSubmit={handleStep2Submit} className="space-y-6">
               {/* Create Password */}
-              <Input
-                label="Create Password"
-                type={showPassword ? "text" : "password"}
-                placeholder="Minimum 8 characters"
-                value={formData.password}
-                onChange={(e) => handleInputChange("password", e.target.value)}
-                error={errors.password}
-                rightIcon={
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="text-slate-400 hover:text-slate-600 transition-colors"
-                  >
-                    {showPassword ? (
-                      <EyeOff className="h-5 w-5" />
-                    ) : (
-                      <Eye className="h-5 w-5" />
-                    )}
-                  </button>
-                }
-                rightIconClickable
-              />
+              <div>
+                <Input
+                  label="Create Password"
+                  type={showPassword ? "text" : "password"}
+                  placeholder="Minimum 8 characters, 1 uppercase, 1 number"
+                  value={formData.password}
+                  onChange={(e) => handleInputChange("password", e.target.value)}
+                  error={errors.password}
+                  rightIcon={
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="text-slate-400 hover:text-slate-600 transition-colors"
+                    >
+                      {showPassword ? (
+                        <EyeOff className="h-5 w-5" />
+                      ) : (
+                        <Eye className="h-5 w-5" />
+                      )}
+                    </button>
+                  }
+                  rightIconClickable
+                />
+                <PasswordChecklist password={formData.password} />
+              </div>
 
               {/* Confirm Password */}
               <Input

@@ -6,10 +6,13 @@ import { DashboardHeader } from "@/components/layout/DashboardHeader";
 import { BookAppointmentModal } from "@/components/common/BookAppointmentModal";
 import { AppointmentReasonModal } from "@/components/common/AppointmentReasonModal";
 import type { AppointmentReasonMode } from "@/components/common/AppointmentReasonModal";
+import { AppointmentDetailsModal } from "@/components/common/AppointmentDetailsModal";
 import { ChangePasswordModal } from "@/components/common/ChangePasswordModal";
 import { DeleteAccountModal } from "@/components/common/DeleteAccountModal";
 import { InitialVitalsModal } from "@/components/common/InitialVitalsModal";
 import { MedicalDocumentViewerModal } from "@/components/common/MedicalDocumentViewerModal";
+import { RecordViewerModal } from "@/components/common/RecordViewerModal";
+import type { MedicalRecordItem } from "@/data/patientsData";
 import { AppointmentModalsContext } from "@/context/AppointmentModalsContext";
 import type { AppointmentModalsApi, ReasonModalConfig } from "@/context/AppointmentModalsContext";
 import { UserSettingsModalsContext } from "@/context/UserSettingsModalsContext";
@@ -44,11 +47,18 @@ export default function UserDashboardLayout({ children }: { children: React.Reac
     setReasonOnDone(null);
   };
 
-  // ── Appointment modals API ─────────────────────────────────────────────────
-  // Only booking + cancel are used on the user side. The rest are noops.
+  // ── Details modal (patient read-only view) 
+  const [detailsAppointment, setDetailsAppointment] = useState<AppointmentData | null>(null);
+  const [detailsCallbacks, setDetailsCallbacks] = useState<(() => void) | null>(null);
+
+  // Booking, cancel and details are used on the user side. The rest are noops.
   const modalsApi: AppointmentModalsApi = {
     openBookingModal: () => setIsBookingOpen(true),
-    openDetailsModal: () => {},
+    openDetailsModal: (appointment, callbacks) => {
+      setDetailsAppointment(appointment);
+      // Only the refresh callback matters for the read-only patient view.
+      setDetailsCallbacks(() => callbacks.onAppointmentUpdated ?? null);
+    },
     openApproveModal: () => {},
     openReasonModal: (appointment, onConfirm, config, onDone) => {
       setReasonAppointment(appointment);
@@ -60,7 +70,7 @@ export default function UserDashboardLayout({ children }: { children: React.Reac
     openCompleteModal:   () => {},
   };
 
-  // ── Settings modals ────────────────────────────────────────────────────────
+
   const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
 
@@ -69,14 +79,16 @@ export default function UserDashboardLayout({ children }: { children: React.Reac
     openDeleteAccountModal:  () => setIsDeleteModalOpen(true),
   };
 
-  // ── Medical modals ─────────────────────────────────────────────────────────
+
   const { createVital } = useVitals();
   const [isVitalsModalOpen, setIsVitalsModalOpen] = useState(false);
   const [viewingDocument, setViewingDocument] = useState<MedicalDocument | null>(null);
+  const [viewingUpload, setViewingUpload] = useState<MedicalRecordItem | null>(null);
 
   const medicalApi: UserMedicalModalsApi = {
     openVitalsModal:    () => setIsVitalsModalOpen(true),
     openDocumentViewer: (doc) => setViewingDocument(doc),
+    openUploadViewer:   (record) => setViewingUpload(record),
   };
 
   return (
@@ -118,6 +130,18 @@ export default function UserDashboardLayout({ children }: { children: React.Reac
             warningText={reasonConfig.warningText}
           />
 
+          {/* Appointment details — patient view (no doctor management actions) */}
+          <AppointmentDetailsModal
+            isOpen={detailsAppointment !== null}
+            onClose={() => {
+              setDetailsAppointment(null);
+              setDetailsCallbacks(null);
+            }}
+            appointment={detailsAppointment}
+            variant="patient"
+            onAppointmentUpdated={detailsCallbacks ?? undefined}
+          />
+
           {/* Settings modals */}
           <ChangePasswordModal
             isOpen={isPasswordModalOpen}
@@ -140,6 +164,12 @@ export default function UserDashboardLayout({ children }: { children: React.Reac
             isOpen={viewingDocument !== null}
             onClose={() => setViewingDocument(null)}
             document={viewingDocument}
+          />
+
+          <RecordViewerModal
+            isOpen={viewingUpload !== null}
+            onClose={() => setViewingUpload(null)}
+            record={viewingUpload}
           />
         </UserMedicalModalsContext.Provider>
       </UserSettingsModalsContext.Provider>

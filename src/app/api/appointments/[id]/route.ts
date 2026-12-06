@@ -202,6 +202,17 @@ export async function PUT(
         cancellation_reason || "Cancelled by clinic";
     }
 
+    // A move back into a live state (reschedule, re-approve, complete) means
+    // the appointment is no longer cancelled/declined — clear the stale
+    // reason so it doesn't keep rendering on a confirmed appointment.
+    if (
+      status &&
+      !["cancelled", "declined"].includes(status)
+    ) {
+      updatePayload.cancellation_reason = null;
+      updatePayload.cancelled_by = null;
+    }
+
     const { data: updatedAppointment, error: updateError } = await adminClient
       .from("appointments")
       .update(updatePayload)

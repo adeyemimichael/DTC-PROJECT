@@ -11,6 +11,8 @@ export interface MedicalRecordItem {
   details: string;
   author?: string;
   fileUrl?: string;
+  /** Storage file_type: 'image' | 'document' | 'audio' | 'video' — used for preview rendering. */
+  fileType?: string;
 }
 
 export interface VisitHistoryItem {

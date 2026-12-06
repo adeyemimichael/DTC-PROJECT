@@ -113,6 +113,39 @@ export default function DoctorsOverviewPage() {
     void fetchPatients();
   }, [fetchPatients]);
 
+  // Actual payment records — used for the revenue stat
+  const [payments, setPayments] = useState<Array<{
+    id: string;
+    amount: number | string;
+    status: string;
+    paid_at: string | null;
+    created_at: string;
+  }>>([]);
+  const [isLoadingRevenue, setIsLoadingRevenue] = useState(true);
+
+  useEffect(() => {
+    let isCurrent = true;
+
+    async function loadPayments() {
+      try {
+        const response = await fetch("/api/payments");
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Failed to fetch payments");
+        if (isCurrent) setPayments(Array.isArray(result.data) ? result.data : []);
+      } catch {
+        // Revenue falls back to ₦0 on failure — the card still renders
+        if (isCurrent) setPayments([]);
+      } finally {
+        if (isCurrent) setIsLoadingRevenue(false);
+      }
+    }
+
+    void loadPayments();
+    return () => {
+      isCurrent = false;
+    };
+  }, []);
+
   // ── Derived stats ──────────────────────────────────────────────────────────
 
   // Today's confirmed/completed appointments
@@ -138,18 +171,17 @@ export default function DoctorsOverviewPage() {
     [appointments],
   );
 
-  // Revenue this month — sum payments[].amount where status = 'success'
+  // Revenue this month — actual successful payments, by payment date
   const revenueThisMonth = useMemo(() => {
     let total = 0;
-    for (const apt of appointments) {
-      if (!isThisMonth(apt.scheduled_at)) continue;
-      if (!apt.payments) continue;
-      for (const p of apt.payments) {
-        if (p.status === "success") total += Number(p.amount) || 0;
-      }
+    for (const p of payments) {
+      if (p.status !== "success") continue;
+      const paidOn = p.paid_at || p.created_at;
+      if (!paidOn || !isThisMonth(paidOn)) continue;
+      total += Number(p.amount) || 0;
     }
     return total;
-  }, [appointments]);
+  }, [payments]);
 
   // Today's schedule (confirmed + completed), sorted by time
   const todaySchedule = useMemo(
@@ -368,7 +400,7 @@ export default function DoctorsOverviewPage() {
             Revenue This Month
           </span>
           <div className="mt-3.5">
-            {isLoadingAppointments ? (
+            {isLoadingRevenue ? (
               <div className="h-9 w-24 rounded bg-slate-200 animate-pulse" />
             ) : (
               <>

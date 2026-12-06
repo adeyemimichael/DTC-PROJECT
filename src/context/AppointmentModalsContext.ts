@@ -21,7 +21,7 @@ export interface DetailsModalCallbacks {
   onOpenComplete:       () => void;
   onOpenNoShow:         () => void;
   /** Optional — the layout provides a default via openDocumentViewer if not supplied. */
-  onViewDocument?:      (storagePath: string, title: string, category?: string) => void;
+  onViewDocument?:      (bucket: string, storagePath: string, title: string) => void;
   onUpdateMeetingLink:  UpdateMeetingLinkFn;
   onAppointmentUpdated: () => void;
 }

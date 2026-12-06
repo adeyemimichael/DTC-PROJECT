@@ -93,6 +93,9 @@ interface AppointmentDetailsModalProps {
   isOpen: boolean;
   onClose: () => void;
   appointment: AppointmentData | null;
+  /** 'doctor' (default) shows management actions; 'patient' hides them —
+   *  patients act from their own appointments page. */
+  variant?: "doctor" | "patient";
   onUpdateAppointment?: (updated: AppointmentData) => void;
   // Callbacks that open the separate action modals
   onOpenApprove?: () => void;
@@ -101,8 +104,8 @@ interface AppointmentDetailsModalProps {
   onOpenReschedule?: () => void;
   onOpenComplete?: () => void;
   onOpenNoShow?: () => void;
-  // Opens a document viewer modal with the given storage path + title
-  onViewDocument?: (storagePath: string, title: string, category?: string) => void;
+  // Opens a document viewer modal: (bucket, storagePath, title)
+  onViewDocument?: (bucket: string, storagePath: string, title: string) => void;
   // Inline update link (no separate modal needed — small inline action)
   onUpdateMeetingLink?: (
     id: string,
@@ -117,6 +120,7 @@ export function AppointmentDetailsModal({
   isOpen,
   onClose,
   appointment,
+  variant = "doctor",
   onUpdateAppointment,
   onOpenApprove,
   onOpenDecline,
@@ -222,21 +226,39 @@ export function AppointmentDetailsModal({
           <div className="bg-[#f4f4f5] rounded-2xl p-4 flex items-center justify-between gap-4">
             <div className="flex items-center gap-3.5 min-w-0">
               <div className="relative h-12 w-12 rounded-full overflow-hidden shrink-0 border border-gray-200 bg-gray-200">
-                <Image
-                  src={appointment.avatar}
-                  alt={appointment.patientName}
-                  fill
-                  className="object-cover"
-                />
+                {appointment.avatar ? (
+                  <Image
+                    src={appointment.avatar}
+                    alt={appointment.patientName}
+                    fill
+                    className="object-cover"
+                  />
+                ) : (
+                  <span className="absolute inset-0 flex items-center justify-center text-sm font-bold text-slate-500 select-none">
+                    {appointment.patientName
+                      .split(" ")
+                      .map((w) => w[0])
+                      .slice(0, 2)
+                      .join("")
+                      .toUpperCase()}
+                  </span>
+                )}
               </div>
               <div className="min-w-0">
                 <h3 className="text-base font-semibold text-gray-900 truncate">
                   {appointment.patientName}
                 </h3>
-                <p className="text-xs font-medium text-gray-500 truncate mt-0.5">
-                  {appointment.age} years · {appointment.gender} · Blood:{" "}
-                  {appointment.bloodType}
-                </p>
+                {variant === "doctor" && (
+                  <p className="text-xs font-medium text-gray-500 truncate mt-0.5">
+                    {appointment.age} years · {appointment.gender} · Blood:{" "}
+                    {appointment.bloodType}
+                  </p>
+                )}
+                {variant === "patient" && (
+                  <p className="text-xs font-medium text-gray-500 truncate mt-0.5">
+                    Consultation with {appointment.doctorName || "your clinician"}
+                  </p>
+                )}
               </div>
             </div>
             <div className="shrink-0">
@@ -284,11 +306,11 @@ export function AppointmentDetailsModal({
           </div>
 
           {/* ── Cancellation / Decline Reason Banner ── */}
-          {(appointment.status === "cancelled" ||
-            appointment.status === "declined" ||
-            appointment.rawStatus === "cancelled" ||
+          {(appointment.rawStatus === "cancelled" ||
             appointment.rawStatus === "declined" ||
-            appointment.cancellationReason) && (
+            (!appointment.rawStatus &&
+              (appointment.status === "cancelled" ||
+                appointment.status === "declined"))) && (
             <div className="bg-rose-50 border border-rose-200/80 rounded-2xl p-4 space-y-1">
               <div className="flex items-center gap-2 text-rose-700 font-semibold text-sm">
                 <AlertTriangle className="h-4 w-4 shrink-0" />
@@ -560,9 +582,9 @@ export function AppointmentDetailsModal({
                         type="button"
                         onClick={() =>
                           onViewDocument?.(
+                            'medical-documents',
                             doc.pdf_storage_path,
                             doc.title,
-                            doc.category,
                           )
                         }
                         className="shrink-0 rounded-lg bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-600 hover:bg-blue-100 transition-colors cursor-pointer"
@@ -622,9 +644,9 @@ export function AppointmentDetailsModal({
                     type="button"
                     onClick={() =>
                       onViewDocument?.(
+                        'patient-uploads',
                         patientUpload.storage_path,
                         patientUpload.description ?? 'Patient Upload',
-                        patientUpload.category,
                       )
                     }
                     className="shrink-0 rounded-lg bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-600 hover:bg-blue-100 transition-colors cursor-pointer"
@@ -681,7 +703,8 @@ export function AppointmentDetailsModal({
                       Join Meeting
                     </a>
                   )}
-                  {appointment.status !== "completed" && (
+                  {variant === "doctor" &&
+                    appointment.status !== "completed" && (
                     <button
                       type="button"
                       onClick={() => setIsEditingLink((v) => !v)}
@@ -797,8 +820,8 @@ export function AppointmentDetailsModal({
             </div>
           )}
 
-          {/* ── Bottom Primary Action Buttons ── */}
-          <div className="pt-4 border-t border-gray-100 space-y-3">
+          {/* ── Bottom Primary Action Buttons (doctor only) ── */}
+          <div className={`pt-4 border-t border-gray-100 space-y-3 ${variant === "patient" ? "hidden" : ""}`}>
             {/* cancelled or declined: Reschedule Appointment */}
             {(appointment.status === "cancelled" ||
               appointment.status === "declined" ||

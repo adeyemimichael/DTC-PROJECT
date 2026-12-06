@@ -25,7 +25,7 @@ export default function AppointmentsPage() {
   const [activeTab, setActiveTab] = useState<FilterTab>("all");
   const [actionLoading, setActionLoading] = useState<string | null>(null);
 
-  const { openReasonModal } = useAppointmentModals();
+  const { openReasonModal, openDetailsModal } = useAppointmentModals();
 
   const { appointments, isLoading, cancelAppointment, fetchAppointments } =
     useAppointments({
@@ -33,15 +33,33 @@ export default function AppointmentsPage() {
     });
 
   // Maps the raw API Appointment to the display shape consumed by the
-  // shared CancelAppointmentModal (rendered once at the layout level).
-  function toCancelData(app: Appointment): AppointmentData {
+  // shared AppointmentDetailsModal (patient read-only view).
+  function toDetailsData(app: Appointment): AppointmentData {
+    const isPending =
+      app.status === "pending_approval" || app.status === "pending";
+
+    const displayStatus: AppointmentData["status"] =
+      app.status === "completed"
+        ? "completed"
+        : app.status === "cancelled"
+          ? "cancelled"
+          : app.status === "declined"
+            ? "declined"
+            : isPending
+              ? "pending"
+              : app.status === "confirmed"
+                ? "in_progress"
+                : "upcoming";
+
     return {
       id: app.id,
       patientName: app.clinician?.full_name ?? "Assigned Clinician",
       age: "—",
       gender: "—",
       bloodType: "—",
-      avatar: "",
+      avatar: app.clinician?.full_name
+        ? `https://ui-avatars.com/api/?name=${encodeURIComponent(app.clinician.full_name)}&background=f4f4f5&color=374151&size=96`
+        : "",
       date: new Date(app.scheduled_at).toLocaleDateString("en-US", {
         weekday: "long",
         month: "long",
@@ -56,6 +74,7 @@ export default function AppointmentsPage() {
         ? `${app.services.duration_minutes} min`
         : "30 min",
       room: "Virtual",
+      patientUploadId: app.patient_upload_id ?? undefined,
       isVirtual: Boolean(app.meeting_link),
       meetLink: app.meeting_link ?? undefined,
       type: app.services?.name ?? "Consultation",
@@ -66,9 +85,37 @@ export default function AppointmentsPage() {
       reason: app.reason ?? "—",
       phone: "—",
       email: "—",
-      status: "upcoming",
+      status: displayStatus,
       rawStatus: app.status,
+      cancellationReason: app.cancellation_reason ?? undefined,
+      cancelledBy: app.cancelled_by ?? undefined,
+      scheduledAt: app.scheduled_at,
+      consultationNotes: app.completion_note ?? undefined,
+      doctorName: app.clinician?.full_name ?? "Assigned Clinician",
+      completedDate:
+        app.status === "completed"
+          ? new Date(app.updated_at ?? app.scheduled_at).toLocaleDateString(
+              "en-US",
+              { month: "long", day: "numeric", year: "numeric" },
+            )
+          : undefined,
     };
+  }
+
+  // Opens the read-only details modal. The layout renders it in patient
+  // variant, so the doctor action callbacks are inert noops.
+  function openDetails(app: Appointment) {
+    openDetailsModal(toDetailsData(app), {
+      onUpdateAppointment: () => {},
+      onOpenApprove: () => {},
+      onOpenDecline: () => {},
+      onOpenCancel: () => {},
+      onOpenReschedule: () => {},
+      onOpenComplete: () => {},
+      onOpenNoShow: () => {},
+      onUpdateMeetingLink: async () => ({ success: false }),
+      onAppointmentUpdated: fetchAppointments,
+    });
   }
 
   async function handleCancel(id: string, reason: string) {
@@ -356,10 +403,21 @@ export default function AppointmentsPage() {
                     </span>
                   </div>
 
+                  {/* View Details — available for every appointment, including
+                      cancelled/declined/past ones so the patient can always
+                      see the full info and any cancellation reason. */}
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => openDetails(app)}
+                    className="bg-blue-50 text-primary-blue hover:bg-blue-100 border-0 py-1.5 px-3 text-xs font-semibold"
+                  >
+                    View Details
+                  </Button>
+
                   {/* Actions Group */}
                   {!isPast && (
-                    <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-end">
-                      {/* For Pending Payment: Show Pay Now & Verify Payment */}
+                    <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-end">                      {/* For Pending Payment: Show Pay Now & Verify Payment */}
                       {isPendingPayment ? (
                         <>
                           <Button
@@ -399,7 +457,7 @@ export default function AppointmentsPage() {
                         size="sm"
                         onClick={() =>
                           openReasonModal(
-                            toCancelData(app),
+                            toDetailsData(app),
                             handleCancel,
                             {
                               mode: 'cancel',

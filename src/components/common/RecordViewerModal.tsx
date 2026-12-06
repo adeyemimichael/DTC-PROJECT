@@ -12,10 +12,10 @@ interface RecordViewerModalProps {
   record: MedicalRecordItem | null;
 }
 
-function getPreviewForRecord(fileUrl?: string, title?: string) {
+function getPreviewForRecord(fileUrl?: string, title?: string, fileType?: string) {
   if (!fileUrl) {
     return (
-      <div className=" w-full h-full flex items-center justify-center bg-slate-100 text-slate-500 text-sm font-normal">
+      <div className="w-full h-full flex items-center justify-center bg-slate-100 text-slate-500 text-sm font-normal">
         Preview unavailable
       </div>
     );
@@ -32,6 +32,34 @@ function getPreviewForRecord(fileUrl?: string, title?: string) {
         title={title || 'Medical document preview'}
         className="w-full h-full min-h-[360px] rounded-2xl bg-white"
       />
+    );
+  }
+
+  const lowerType = (fileType ?? '').toLowerCase();
+  const isVideo =
+    lowerType === 'video' ||
+    lowerFileUrl.includes('.mp4') ||
+    lowerFileUrl.includes('.mov');
+  if (isVideo) {
+    return (
+      <video
+        controls
+        src={fileUrl}
+        className="w-full h-full min-h-[360px] rounded-2xl bg-black"
+      />
+    );
+  }
+
+  const isAudio =
+    lowerType === 'audio' ||
+    lowerFileUrl.includes('.mp3') ||
+    lowerFileUrl.includes('.wav');
+  if (isAudio) {
+    return (
+      <div className="w-full flex flex-col items-center justify-center gap-4 p-8">
+        <audio controls src={fileUrl} className="w-full max-w-md" />
+        <p className="text-xs text-slate-400 font-normal">{title}</p>
+      </div>
     );
   }
 
@@ -99,7 +127,7 @@ export function RecordViewerModal({
 
         {/* Document Preview */}
         <div className="w-full h-[70vh] rounded-2xl border border-slate-200/80 overflow-hidden mb-6 bg-slate-100 shadow-inner flex items-center justify-center">
-          {getPreviewForRecord(record.fileUrl, record.title)}
+          {getPreviewForRecord(record.fileUrl, record.title, record.fileType)}
         </div>
 
         {/* Footer */}

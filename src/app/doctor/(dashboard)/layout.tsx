@@ -131,19 +131,17 @@ export default function DoctorDashboardLayout({ children }: { children: React.Re
   const [messagePatientAvatar, setMessagePatientAvatar] = useState<string | undefined>(undefined);
   const [viewingRecord, setViewingRecord] = useState<MedicalRecordItem | null>(null);
 
-  /** Shared: resolve a Supabase storage path to a signed URL then open RecordViewerModal. */
-  async function openDocumentViewer(storagePath: string, title: string, category?: string) {
-    // Determine bucket from path prefix or category
-    const bucket = storagePath.startsWith('medical-documents') || (category && category !== 'general')
-      ? 'medical-documents'
-      : 'patient-uploads';
+  /** Shared: resolve a  storage path to a signed URL then open RecordViewerModal.
+   *  Signature matches AppointmentDetailsModal's onViewDocument: (bucket, storagePath, title). */
+  async function openDocumentViewer(bucket: string, storagePath: string, title: string) {
     const url = await getSignedUrl(bucket, storagePath);
     setViewingRecord({
       id: storagePath,
       title: title || 'Medical document',
-      type: (category as MedicalRecordItem['type']) ?? 'Clinical Note',
+      type: 'Clinical Note',
       date: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
       details: '',
+      fileType: 'document',
       fileUrl: url ?? undefined,
     });
   }

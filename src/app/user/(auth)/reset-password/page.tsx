@@ -4,6 +4,8 @@ import { useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui";
 import { Eye, EyeOff } from "lucide-react";
 import { useAuth } from "@/hooks";
+import { validatePasswordStrength } from "@/lib/utils/password";
+import { PasswordChecklist } from "@/components/common/PasswordChecklist";
 import toast from "react-hot-toast";
 
 function ResetPasswordForm() {
@@ -31,8 +33,9 @@ function ResetPasswordForm() {
       return;
     }
 
-    if (password.length < 8) {
-      toast.error("Password must be at least 8 characters");
+    const strength = validatePasswordStrength(password);
+    if (!strength.valid) {
+      toast.error(strength.errors[0]);
       return;
     }
 
@@ -65,12 +68,11 @@ function ResetPasswordForm() {
             <input
               id="password"
               type={showPassword ? "text" : "password"}
-              placeholder="Minimum 8 characters"
+              placeholder="Minimum 8 characters, 1 uppercase, 1 number"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className="w-full px-4 py-3.5 pr-12 rounded-xl border border-gray-200 bg-white text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-brand-blue/20 focus:border-brand-blue transition-all"
               required
-              minLength={8}
               disabled={isLoading}
             />
             <button
@@ -85,6 +87,7 @@ function ResetPasswordForm() {
               )}
             </button>
           </div>
+          <PasswordChecklist password={password} />
         </div>
 
         <div className="space-y-2">

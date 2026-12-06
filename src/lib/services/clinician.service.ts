@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 export interface UpdateClinicianProfileDto {
   full_name?: string;
@@ -159,7 +160,10 @@ export async function updateMyClinicianProfile(payload: UpdateMyClinicianDto) {
 
   let updatedClinician = null;
   if (Object.keys(clinicianPatch).length > 0) {
-    const { data, error } = await supabase
+    // user-scoped client is rejected. The caller's admin role was
+    // verified above, so the admin client is safe here.
+    const adminClient = createAdminClient();
+    const { data, error } = await adminClient
       .from("clinicians")
       .upsert(
         { id: userId, ...clinicianPatch },

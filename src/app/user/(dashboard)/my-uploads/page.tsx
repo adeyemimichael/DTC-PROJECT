@@ -21,6 +21,8 @@ import {
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { useFileUpload } from "@/hooks";
+import { useUserMedicalModals } from "@/context/UserMedicalModalsContext";
+import type { MedicalRecordItem } from "@/data/patientsData";
 
 type UploadCategory = "Lab Results" | "General";
 type ApiCategory = "lab_result_scan" | "general";
@@ -107,6 +109,8 @@ export default function MyUploadsPage() {
     isFetching,
   } = useFileUpload();
 
+  const { openUploadViewer } = useUserMedicalModals();
+
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const ALLOWED_TYPES = [
@@ -175,6 +179,20 @@ export default function MyUploadsPage() {
     // TODO: Implement delete API endpoint
     removeUpload(id);
     toast.success("File removed");
+  };
+
+  /** Open the shared RecordViewerModal (same modal the doctor uses) for an uploaded file. */
+  const handleViewUpload = (file: DisplayFile) => {
+    const record: MedicalRecordItem = {
+      id: file.id,
+      title: file.displayName,
+      type: 'Patient Upload',
+      date: file.displayDate,
+      details: file.category === 'lab_result_scan' ? 'Lab result scan' : 'General upload',
+      fileUrl: file.signedUrl,
+      fileType: file.file_type,
+    };
+    openUploadViewer(record);
   };
 
   // Transform uploads for display
@@ -448,15 +466,14 @@ export default function MyUploadsPage() {
                       </span>
                       <div className="flex items-center gap-2">
                         {file.signedUrl && (
-                          <a
-                            href={file.signedUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
+                          <button
+                            type="button"
+                            onClick={() => handleViewUpload(file)}
                             className="p-2 rounded-lg text-slate-400 hover:text-primary-blue hover:bg-blue-50 transition-colors"
                             aria-label="View file"
                           >
                             <Eye className="h-4 w-4" />
-                          </a>
+                          </button>
                         )}
                         <button
                           type="button"
