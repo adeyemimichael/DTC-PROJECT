@@ -1,5 +1,4 @@
 import { createClient } from "@/lib/supabase/server";
-import { createAdminClient } from "@/lib/supabase/admin";
 
 export interface UpdateClinicianProfileDto {
   full_name?: string;
@@ -19,7 +18,8 @@ export interface UpdateClinicianDto {
   passport_url?: string;
 }
 
-export type UpdateMyClinicianDto = UpdateClinicianProfileDto & UpdateClinicianDto;
+export type UpdateMyClinicianDto = UpdateClinicianProfileDto &
+  UpdateClinicianDto;
 
 const PROFILE_SELECT =
   "id, full_name, phone, role, avatar_url, created_at, updated_at";
@@ -71,7 +71,8 @@ export async function getCurrentClinicianProfile() {
 
   return {
     id: profile.id,
-    email: clinicianRow?.email ?? user.email ?? user.user_metadata?.email ?? null,
+    email:
+      clinicianRow?.email ?? user.email ?? user.user_metadata?.email ?? null,
     email_verified: user.user_metadata?.email_verified ?? null,
     phone_verified: user.user_metadata?.phone_verified ?? null,
     full_name: clinicianRow?.full_name ?? profile.full_name,
@@ -136,9 +137,12 @@ export async function updateMyClinicianProfile(payload: UpdateMyClinicianDto) {
   if (email !== undefined) clinicianPatch.email = email;
   if (phone !== undefined) clinicianPatch.phone = phone;
   if (specialty !== undefined) clinicianPatch.specialty = specialty;
-  if (license_number !== undefined) clinicianPatch.license_number = license_number;
-  if (experience_years !== undefined) clinicianPatch.experience_years = experience_years;
-  if (qualifications !== undefined) clinicianPatch.qualifications = qualifications;
+  if (license_number !== undefined)
+    clinicianPatch.license_number = license_number;
+  if (experience_years !== undefined)
+    clinicianPatch.experience_years = experience_years;
+  if (qualifications !== undefined)
+    clinicianPatch.qualifications = qualifications;
   if (default_meeting_link !== undefined)
     clinicianPatch.default_meeting_link = default_meeting_link;
   if (passport_url !== undefined) clinicianPatch.passport_url = passport_url;
@@ -160,15 +164,9 @@ export async function updateMyClinicianProfile(payload: UpdateMyClinicianDto) {
 
   let updatedClinician = null;
   if (Object.keys(clinicianPatch).length > 0) {
-    // user-scoped client is rejected. The caller's admin role was
-    // verified above, so the admin client is safe here.
-    const adminClient = createAdminClient();
-    const { data, error } = await adminClient
+    const { data, error } = await supabase
       .from("clinicians")
-      .upsert(
-        { id: userId, ...clinicianPatch },
-        { onConflict: "id" },
-      )
+      .upsert({ id: userId, ...clinicianPatch }, { onConflict: "id" })
       .select(CLINICIAN_SELECT)
       .single();
 

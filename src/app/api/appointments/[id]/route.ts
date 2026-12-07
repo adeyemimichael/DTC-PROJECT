@@ -186,31 +186,37 @@ export async function PUT(
       updatePayload.completion_note_id = completion_note_id;
     if (scheduled_at) updatePayload.scheduled_at = scheduled_at;
 
-    if (cancellation_reason !== undefined) {
-      updatePayload.cancellation_reason = cancellation_reason;
-    }
-
     if (status === "declined") {
       updatePayload.cancelled_by = "admin";
       updatePayload.cancellation_reason =
         cancellation_reason || "Declined by doctor";
-    }
-
-    if (status === "cancelled") {
+    } else if (status === "cancelled") {
       updatePayload.cancelled_by = "admin";
       updatePayload.cancellation_reason =
         cancellation_reason || "Cancelled by clinic";
-    }
-
-    // A move back into a live state (reschedule, re-approve, complete) means
-    // the appointment is no longer cancelled/declined — clear the stale
-    // reason so it doesn't keep rendering on a confirmed appointment.
-    if (
-      status &&
-      !["cancelled", "declined"].includes(status)
-    ) {
+    } else if (status) {
+      // Moving back into a live/active state clears any stale cancellation metadata
       updatePayload.cancellation_reason = null;
       updatePayload.cancelled_by = null;
+    } else if (cancellation_reason !== undefined) {
+      updatePayload.cancellation_reason = cancellation_reason;
+    }
+
+    // Ensure rescheduled appointments moved directly to `confirmed` get the clinician's
+    // default meeting link if no link was already saved on the appointment.
+    if (status === "confirmed" && meeting_link === undefined) {
+      const { data: existing } = await adminClient
+        .from("appointments")
+        .select(
+          "meeting_link, clinician:clinicians!clinician_id(default_meeting_link)",
+        )
+        .eq("id", id)
+        .single();
+
+      const defaultLink = (existing?.clinician as any)?.default_meeting_link;
+      if (!existing?.meeting_link && defaultLink) {
+        updatePayload.meeting_link = defaultLink;
+      }
     }
 
     const { data: updatedAppointment, error: updateError } = await adminClient

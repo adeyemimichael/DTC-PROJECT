@@ -165,7 +165,7 @@ export async function sendAppointmentConfirmedEmails(params: {
         html: patientHtml,
         attachments: [icsAttachment],
       },
-      { idempotencyKey: `confirmed-patient/${params.appointmentId}` },
+      { idempotencyKey: `confirmed-patient/${params.appointmentId}/${params.scheduledAt}` },
     );
 
     if (patError) {
@@ -205,7 +205,7 @@ export async function sendAppointmentConfirmedEmails(params: {
         html: doctorHtml,
         attachments: [icsAttachment],
       },
-      { idempotencyKey: `confirmed-doctor/${params.appointmentId}` },
+      { idempotencyKey: `confirmed-doctor/${params.appointmentId}/${params.scheduledAt}` },
     );
 
     if (docError) {
@@ -286,7 +286,7 @@ export async function sendAppointmentCancelledEmails(params: {
         html: patientHtml,
         attachments: [icsCancelAttachment],
       },
-      { idempotencyKey: `cancelled-patient/${params.appointmentId}` },
+      { idempotencyKey: `cancelled-patient/${params.appointmentId}/${params.scheduledAt}` },
     );
   }
 
@@ -316,7 +316,7 @@ export async function sendAppointmentCancelledEmails(params: {
         html: doctorHtml,
         attachments: [icsCancelAttachment],
       },
-      { idempotencyKey: `cancelled-doctor/${params.appointmentId}` },
+      { idempotencyKey: `cancelled-doctor/${params.appointmentId}/${params.scheduledAt}` },
     );
   }
 }
@@ -366,7 +366,7 @@ export async function sendAppointmentDeclinedEmail(params: {
       subject: `Appointment Request Declined - DTC Telemedicine`,
       html,
     },
-    { idempotencyKey: `declined-patient/${params.appointmentId}` },
+    { idempotencyKey: `declined-patient/${params.appointmentId}/${params.scheduledAt}` },
   );
 }
 
