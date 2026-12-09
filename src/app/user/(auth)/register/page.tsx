@@ -12,6 +12,7 @@ import {
   Lock,
   ShieldCheck,
   CreditCard,
+  Landmark,
   Check,
   Eye,
   EyeOff,
@@ -31,6 +32,12 @@ const Register = () => {
   const [currentStep, setCurrentStep] = useState(1);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+
+  // UI selection only 
+
+  const [paymentMethod, setPaymentMethod] = useState<"card" | "transfer">(
+    "card",
+  );
 
   
   const { register, isLoading } = useAuth();
@@ -537,21 +544,97 @@ const Register = () => {
                 <h2 className="text-[17px] font-bold text-primary-deepblue mb-3">
                   Payment Method
                 </h2>
-                <div className="border border-slate-200 rounded-xl p-4 flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 bg-slate-100 rounded-lg flex items-center justify-center">
-                      <CreditCard className="w-5 h-5 text-primary-deepblue" />
+                <div className="space-y-3">
+                  {/* Option 1: Card */}
+                  <button
+                    type="button"
+                    onClick={() => setPaymentMethod("card")}
+                    className={cn(
+                      "w-full text-left border rounded-xl p-4 flex items-center justify-between transition-colors duration-200 cursor-pointer",
+                      paymentMethod === "card"
+                        ? "border-primary-blue bg-blue-50/50"
+                        : "border-slate-200 hover:border-slate-300 bg-white",
+                    )}
+                  >
+                    <div className="flex items-center gap-3">
+                      <div
+                        className={cn(
+                          "w-10 h-10 rounded-lg flex items-center justify-center",
+                          paymentMethod === "card"
+                            ? "bg-blue-100"
+                            : "bg-slate-100",
+                        )}
+                      >
+                        <CreditCard className="w-5 h-5 text-primary-deepblue" />
+                      </div>
+                      <div>
+                        <p className="text-[15px] font-bold text-primary-deepblue">
+                          Pay with Card
+                        </p>
+                        <p className="text-[12px] text-slate-400">
+                          Instant payment via credit / debit card
+                        </p>
+                      </div>
                     </div>
-                    <div>
-                      <p className="text-[15px] font-bold text-primary-deepblue">
-                        Credit / Debit Card
-                      </p>
-                      <p className="text-[12px] text-slate-400">
-                        Selected Payment Method
-                      </p>
+                    <span
+                      className={cn(
+                        "w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors",
+                        paymentMethod === "card"
+                          ? "border-primary-blue bg-primary-blue"
+                          : "border-slate-300 bg-white",
+                      )}
+                    >
+                      {paymentMethod === "card" && (
+                        <Check className="w-3 h-3 text-white" strokeWidth={3} />
+                      )}
+                    </span>
+                  </button>
+
+                  {/* Option 2: Bank Transfer */}
+                  <button
+                    type="button"
+                    onClick={() => setPaymentMethod("transfer")}
+                    className={cn(
+                      "w-full text-left border rounded-xl p-4 flex items-center justify-between transition-colors duration-200 cursor-pointer",
+                      paymentMethod === "transfer"
+                        ? "border-primary-blue bg-blue-50/50"
+                        : "border-slate-200 hover:border-slate-300 bg-white",
+                    )}
+                  >
+                    <div className="flex items-center gap-3">
+                      <div
+                        className={cn(
+                          "w-10 h-10 rounded-lg flex items-center justify-center",
+                          paymentMethod === "transfer"
+                            ? "bg-blue-100"
+                            : "bg-slate-100",
+                        )}
+                      >
+                        <Landmark className="w-5 h-5 text-primary-deepblue" />
+                      </div>
+                      <div>
+                        <p className="text-[15px] font-bold text-primary-deepblue">
+                          Pay with Transfer
+                        </p>
+                        <p className="text-[12px] text-slate-400">
+                          Bank transfer — account details shown on the next
+                          step
+                        </p>
+                      </div>
                     </div>
-                  </div>
-                  <CreditCard className="w-5 h-5 text-slate-400" />
+                    <span
+                      className={cn(
+                        "w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors",
+                        paymentMethod === "transfer"
+                          ? "border-primary-blue bg-primary-blue"
+                          : "border-slate-300 bg-white",
+                      )}
+                    >
+                      {paymentMethod === "transfer" && (
+                        <Check className="w-3 h-3 text-white" strokeWidth={3} />
+                      )}
+                    </span>
+                  </button>
                 </div>
               </div>
 
