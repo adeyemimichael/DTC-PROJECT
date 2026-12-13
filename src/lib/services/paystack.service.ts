@@ -4,6 +4,17 @@ import {
   notifyWelcome,
   notifyAppointmentBooked,
 } from "@/lib/services/notification.service";
+import { sendWelcomeEmail } from "@/lib/services/email.service";
+
+export type PaystackChannel =
+  | "card"
+  | "bank"
+  | "apple_pay"
+  | "ussd"
+  | "qr"
+  | "mobile_money"
+  | "bank_transfer"
+  | "eft";
 
 export interface PaystackInitializeOptions {
   email: string;
@@ -11,6 +22,7 @@ export interface PaystackInitializeOptions {
   currency?: string; // e.g. 'NGN' or 'USD'
   reference?: string;
   callback_url?: string;
+  channels?: PaystackChannel[];
   metadata?: any;
 }
 
@@ -109,10 +121,10 @@ export async function verifyPaystackTransaction(reference: string) {
           );
         }
 
-        // Fetch patient name for personalized welcome notification
+        // Fetch patient name & email for personalized welcome notification + email
         const { data: patientProfile } = await adminClient
           .from("patients")
-          .select("full_name")
+          .select("full_name, email")
           .eq("id", paymentRecord.patient_id)
           .single();
 
@@ -128,6 +140,14 @@ export async function verifyPaystackTransaction(reference: string) {
         await notifyWelcome({
           userId: paymentRecord.patient_id,
           patientName: patientProfile?.full_name,
+        });
+
+        await sendWelcomeEmail({
+          patientId: paymentRecord.patient_id,
+          patientEmail: patientProfile?.email,
+          patientName: patientProfile?.full_name,
+          amount: paymentRecord.amount,
+          currency: paymentRecord.currency,
         });
       } else if (
         paymentRecord.purpose === "appointment" ||

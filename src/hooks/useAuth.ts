@@ -17,6 +17,7 @@ interface RegisterData {
   gender: string;
   address: string;
   city: string;
+  paymentMethod?: 'card' | 'transfer';
 }
 
 interface AuthState {

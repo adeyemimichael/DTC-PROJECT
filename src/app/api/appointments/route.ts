@@ -94,7 +94,6 @@ export async function POST(request: Request) {
       scheduled_at,
       reason,
       patient_upload_id,
-      callback_url,
     } = body;
 
     if (!service_id || !scheduled_at) {
@@ -116,7 +115,6 @@ export async function POST(request: Request) {
       patientUploadId: patient_upload_id,
       clinicianId: clinician_id,
       isAdmin,
-      callbackUrl: callback_url,
     });
 
     return NextResponse.json(

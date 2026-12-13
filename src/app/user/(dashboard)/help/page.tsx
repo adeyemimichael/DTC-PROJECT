@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   Calendar,
   Heart,
@@ -10,8 +10,10 @@ import {
   ChevronDown,
   ChevronUp,
   ArrowRight,
+  Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui";
+import { useProfile } from "@/hooks";
 import toast from "react-hot-toast";
 
 // ── Types ────────────────────────────────────────────────────────────────────
@@ -267,9 +269,11 @@ function AccordionRow({
 // ── Main page ─────────────────────────────────────────────────────────────────
 
 export default function HelpPage() {
+  const { profile } = useProfile();
   const [view, setView] = useState<View>("home");
   const [currentArticleId, setCurrentArticleId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
+  const [isSending, setIsSending] = useState(false);
 
   // Contact form state
   const [contactForm, setContactForm] = useState({
@@ -278,11 +282,55 @@ export default function HelpPage() {
     subject: "",
     message: "",
   });
-  function handleSendMessage(e: React.FormEvent) {
+
+  useEffect(() => {
+    if (profile?.email) {
+      setContactForm((prev) =>
+        prev.email ? prev : { ...prev, email: profile.email || "" },
+      );
+    }
+  }, [profile?.email]);
+
+  async function handleSendMessage(e: React.FormEvent) {
     e.preventDefault();
-    toast.success("Message sent! We'll reply to your email shortly.");
-    setContactForm({ topic: "", email: "", subject: "", message: "" });
-    goHome();
+
+    if (
+      !contactForm.topic ||
+      !contactForm.email.trim() ||
+      !contactForm.subject.trim() ||
+      !contactForm.message.trim()
+    ) {
+      toast.error("Please fill in all fields before sending.");
+      return;
+    }
+
+    setIsSending(true);
+    try {
+      const res = await fetch("/api/support", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(contactForm),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        throw new Error(data.error || "Failed to send support message.");
+      }
+
+      toast.success("Message sent! We'll reply to your email shortly.");
+      setContactForm({
+        topic: "",
+        email: profile?.email || "",
+        subject: "",
+        message: "",
+      });
+      goHome();
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to send support message.");
+    } finally {
+      setIsSending(false);
+    }
   }
 
   function navigateToArticle(id: string) {
@@ -665,9 +713,11 @@ export default function HelpPage() {
                 variant="primary"
                 size="md"
                 type="submit"
-                className="btn-primary px-7 py-3 rounded-xl text-sm font-bold"
+                disabled={isSending}
+                className="btn-primary px-7 py-3 rounded-xl text-sm font-bold inline-flex items-center gap-2 disabled:opacity-60"
               >
-                Send message
+                {isSending && <Loader2 className="w-4 h-4 animate-spin" />}
+                {isSending ? "Sending..." : "Send message"}
               </Button>
               <span className="text-xs text-slate-400">
                 Replies will be sent to your email.

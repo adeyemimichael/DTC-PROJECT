@@ -30,7 +30,6 @@ export interface BookAppointmentDto {
   patientUploadId?: string;
   clinicianId?: string;
   isAdmin?: boolean;
-  callbackUrl?: string;
 }
 
 const DAY_NAMES = [
@@ -515,7 +514,9 @@ export async function bookAppointment(data: BookAppointmentDto) {
       booked_by: data.isAdmin ? "admin" : "patient",
       status: initialStatus,
     })
-    .select("*, services(*), clinician:clinicians!clinician_id(id, full_name, email, default_meeting_link)")
+    .select(
+      "*, services(*), clinician:clinicians!clinician_id(id, full_name, email, default_meeting_link)",
+    )
     .single();
 
   if (aptInsertError || !appointment) {
@@ -538,8 +539,7 @@ export async function bookAppointment(data: BookAppointmentDto) {
   const amountInKobo = Math.round(priceAmount * 100);
   const reference = `APP-${appointment.id}-${Date.now()}`;
   const baseUrl = process.env.NEXT_PUBLIC_APP_URL;
-  const callbackUrl =
-    data.callbackUrl || `${baseUrl}/user/confirm?purpose=appointment`;
+  const callbackUrl = `${baseUrl}/user/confirm?purpose=appointment`;
 
   const paystackResult = await initializePaystackTransaction({
     email: data.userEmail,

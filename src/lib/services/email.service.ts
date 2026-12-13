@@ -3,11 +3,19 @@ import { generateAppointmentIcs } from "./calendar.service";
 
 const resendApiKey = process.env.RESEND_API_KEY;
 const resend = resendApiKey ? new Resend(resendApiKey) : null;
-
-// Production should set RESEND_FROM_EMAIL to a verified domain, e.g. "DTC Telemedicine <appointments@yourdomain.com>"
 const DEFAULT_FROM =
   process.env.RESEND_FROM_EMAIL || "DTC Telemedicine <onboarding@resend.dev>";
+const SUPPORT_EMAIL = process.env.SUPPORT_EMAIL || "duromtouchclinic@gmail.com";
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL;
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
 
 function formatDateDisplay(dateStr: string | Date): string {
   const d = new Date(dateStr);
@@ -165,7 +173,9 @@ export async function sendAppointmentConfirmedEmails(params: {
         html: patientHtml,
         attachments: [icsAttachment],
       },
-      { idempotencyKey: `confirmed-patient/${params.appointmentId}/${params.scheduledAt}` },
+      {
+        idempotencyKey: `confirmed-patient/${params.appointmentId}/${params.scheduledAt}`,
+      },
     );
 
     if (patError) {
@@ -205,7 +215,9 @@ export async function sendAppointmentConfirmedEmails(params: {
         html: doctorHtml,
         attachments: [icsAttachment],
       },
-      { idempotencyKey: `confirmed-doctor/${params.appointmentId}/${params.scheduledAt}` },
+      {
+        idempotencyKey: `confirmed-doctor/${params.appointmentId}/${params.scheduledAt}`,
+      },
     );
 
     if (docError) {
@@ -286,7 +298,9 @@ export async function sendAppointmentCancelledEmails(params: {
         html: patientHtml,
         attachments: [icsCancelAttachment],
       },
-      { idempotencyKey: `cancelled-patient/${params.appointmentId}/${params.scheduledAt}` },
+      {
+        idempotencyKey: `cancelled-patient/${params.appointmentId}/${params.scheduledAt}`,
+      },
     );
   }
 
@@ -316,7 +330,9 @@ export async function sendAppointmentCancelledEmails(params: {
         html: doctorHtml,
         attachments: [icsCancelAttachment],
       },
-      { idempotencyKey: `cancelled-doctor/${params.appointmentId}/${params.scheduledAt}` },
+      {
+        idempotencyKey: `cancelled-doctor/${params.appointmentId}/${params.scheduledAt}`,
+      },
     );
   }
 }
@@ -366,7 +382,9 @@ export async function sendAppointmentDeclinedEmail(params: {
       subject: `Appointment Request Declined - DTC Telemedicine`,
       html,
     },
-    { idempotencyKey: `declined-patient/${params.appointmentId}/${params.scheduledAt}` },
+    {
+      idempotencyKey: `declined-patient/${params.appointmentId}/${params.scheduledAt}`,
+    },
   );
 }
 
@@ -398,7 +416,7 @@ export async function sendAppointmentCompletedEmail(params: {
     ctaUrl: `${APP_URL}/user/medical-info`,
   });
 
-  await resend.emails.send(
+  const { error } = await resend.emails.send(
     {
       from: DEFAULT_FROM,
       to: [params.patientEmail],
@@ -407,4 +425,148 @@ export async function sendAppointmentCompletedEmail(params: {
     },
     { idempotencyKey: `completed-patient/${params.appointmentId}` },
   );
+
+  if (error) {
+    console.error(
+      "[EmailService] Failed to send completion email:",
+      error.message,
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 5. WELCOME / ONBOARDING EMAIL (After Registration Payment)
+// ---------------------------------------------------------------------------
+
+export async function sendWelcomeEmail(params: {
+  patientId: string;
+  patientEmail?: string | null;
+  patientName?: string | null;
+  amount?: number;
+  currency?: string;
+}) {
+  if (!resend || !params.patientEmail) return;
+
+  const safeName = escapeHtml(params.patientName || "there");
+  const curr = escapeHtml(params.currency || "NGN");
+  const hasAmount = typeof params.amount === "number" && params.amount > 0;
+  const formattedAmount = hasAmount
+    ? Number(params.amount).toLocaleString(undefined, {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      })
+    : null;
+
+  const html = baseEmailTemplate({
+    headline: `Welcome to Durom's Touch Clinic!`,
+    contentHtml: `
+      <p>Hello <strong>${safeName}</strong>,</p>
+      <p>Your registration is complete and your patient account is now <strong>active</strong>. Welcome to Durom&apos;s Touch Clinic!</p>
+
+      ${
+        formattedAmount
+          ? `
+      <div style="background-color: #f0fdf4; border-left: 4px solid #22c55e; padding: 14px 18px; margin: 20px 0; border-radius: 4px;">
+        <p style="margin: 0 0 4px 0; color: #166534;"><strong>Registration Payment Confirmed</strong></p>
+        <p style="margin: 0; color: #15803d;">Amount Paid: <strong>${curr} ${formattedAmount}</strong></p>
+      </div>
+      `
+          : ""
+      }
+
+      <p>From your patient dashboard, you can now:</p>
+      <ul style="padding-left: 20px; margin: 12px 0; color: #334155;">
+        <li style="margin-bottom: 6px;">Book virtual consultations with available clinicians</li>
+        <li style="margin-bottom: 6px;">Record and track your vitals</li>
+        <li style="margin-bottom: 6px;">Upload prior test results and access your clinical notes anytime</li>
+      </ul>
+    `,
+    ctaText: "Go to Your Dashboard",
+    ctaUrl: `${APP_URL}/user/overview`,
+  });
+
+  const { error } = await resend.emails.send(
+    {
+      from: DEFAULT_FROM,
+      to: [params.patientEmail],
+      subject: `Welcome to Durom's Touch Clinic — Your Account is Active!`,
+      html,
+    },
+    { idempotencyKey: `welcome/${params.patientId}` },
+  );
+
+  if (error) {
+    console.error(
+      "[EmailService] Failed to send welcome email:",
+      error.message,
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 6. SUPPORT CONTACT EMAIL (Help Page -> Clinic Support Inbox)
+// ---------------------------------------------------------------------------
+
+export async function sendSupportContactEmail(params: {
+  topic: string;
+  senderEmail: string;
+  senderName?: string | null;
+  userId?: string;
+  subject: string;
+  message: string;
+}): Promise<{ success: boolean; id?: string; error?: string }> {
+  if (!resend) {
+    console.warn(
+      "[EmailService] RESEND_API_KEY is not set. Skipping support email.",
+    );
+    return { success: false, error: "Email service is not configured." };
+  }
+
+  const safeTopic = escapeHtml(params.topic);
+  const safeSenderEmail = escapeHtml(params.senderEmail);
+  const safeSenderName = escapeHtml(params.senderName || "Registered User");
+  const safeSubject = escapeHtml(params.subject);
+  const safeMessageHtml = escapeHtml(params.message).replace(/\n/g, "<br />");
+
+  const html = baseEmailTemplate({
+    headline: "New Support Request",
+    contentHtml: `
+      <p>A user submitted a message through the Help Center support form.</p>
+
+      <div style="background-color: #f8fafc; border-left: 4px solid #0149ff; padding: 14px 18px; margin: 20px 0; border-radius: 4px;">
+        <p style="margin: 0 0 6px 0;"><strong>From:</strong> ${safeSenderName}</p>
+        <p style="margin: 0 0 6px 0;"><strong>Reply-To Email:</strong> <a href="mailto:${safeSenderEmail}">${safeSenderEmail}</a></p>
+        <p style="margin: 0 0 6px 0;"><strong>Topic:</strong> ${safeTopic}</p>
+        <p style="margin: 0;"><strong>Subject:</strong> ${safeSubject}</p>
+        ${params.userId ? `<p style="margin: 6px 0 0 0; font-size: 12px; color: #64748b;"><strong>User ID:</strong> ${escapeHtml(params.userId)}</p>` : ""}
+      </div>
+
+      <div style="background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 16px; margin-top: 16px;">
+        <p style="margin: 0 0 8px 0; font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; color: #64748b;"><strong>Message</strong></p>
+        <p style="margin: 0; color: #1e293b; line-height: 1.6;">${safeMessageHtml}</p>
+      </div>
+
+      <p style="margin-top: 16px; font-size: 13px; color: #64748b;">
+        Click <strong>Reply</strong> in your email client to respond directly to <strong>${safeSenderEmail}</strong>.
+      </p>
+    `,
+  });
+
+  const { data, error } = await resend.emails.send({
+    from: DEFAULT_FROM,
+    to: [SUPPORT_EMAIL],
+    replyTo: params.senderEmail,
+    subject: `[Support - ${params.topic}] ${params.subject}`,
+    html,
+  });
+
+  if (error) {
+    console.error(
+      "[EmailService] Failed to send support email:",
+      error.message,
+    );
+    return { success: false, error: error.message };
+  }
+
+  return { success: true, id: data?.id };
 }

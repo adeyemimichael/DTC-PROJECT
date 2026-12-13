@@ -1,6 +1,9 @@
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { initializePaystackTransaction } from "./paystack.service";
+import {
+  initializePaystackTransaction,
+  type PaystackChannel,
+} from "./paystack.service";
 
 export interface RegisterPatientDto {
   email: string;
@@ -12,6 +15,7 @@ export interface RegisterPatientDto {
   gender: string;
   address: string;
   city: string;
+  paymentMethod?: "card" | "transfer";
 }
 
 export async function registerPatient(data: RegisterPatientDto) {
@@ -69,15 +73,20 @@ export async function registerPatient(data: RegisterPatientDto) {
 
   const baseUrl = process.env.NEXT_PUBLIC_APP_URL;
 
+  const channels: PaystackChannel[] =
+    data.paymentMethod === "transfer" ? ["bank_transfer"] : ["card"];
+
   const paystackResult = await initializePaystackTransaction({
     email: data.email,
     amount: 6900000,
     currency: "NGN",
     reference,
     callback_url: `${baseUrl}/user/confirm`,
+    channels,
     metadata: {
       userId,
       purpose: "patient_registration_fee",
+      paymentMethod: data.paymentMethod ?? "card",
     },
   });
 

@@ -14,6 +14,17 @@ export async function POST(request: Request) {
       );
     }
 
+    if (
+      body.paymentMethod !== undefined &&
+      body.paymentMethod !== "card" &&
+      body.paymentMethod !== "transfer"
+    ) {
+      return NextResponse.json(
+        { error: "Invalid payment method. Must be 'card' or 'transfer'." },
+        { status: 400 },
+      );
+    }
+
     const result = await registerPatient(body);
 
     return NextResponse.json(

@@ -33,8 +33,6 @@ const Register = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
-  // UI selection only 
-
   const [paymentMethod, setPaymentMethod] = useState<"card" | "transfer">(
     "card",
   );
@@ -197,6 +195,7 @@ const Register = () => {
       gender: formData.gender,
       address: formData.address,
       city: formData.city,
+      paymentMethod,
     });
 
     
