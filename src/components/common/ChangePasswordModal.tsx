@@ -1,8 +1,8 @@
-'use client';
+"use client";
 
-import React, { useState, useEffect } from 'react';
-import { X, Eye, EyeOff, Loader2 } from 'lucide-react';
-import toast from 'react-hot-toast';
+import React, { useState, useEffect } from "react";
+import { X, Eye, EyeOff, Loader2 } from "lucide-react";
+import toast from "react-hot-toast";
 
 interface ChangePasswordModalProps {
   isOpen: boolean;
@@ -16,9 +16,9 @@ export function ChangePasswordModal({
   onSuccess,
 }: ChangePasswordModalProps) {
   const [passwordForm, setPasswordForm] = useState({
-    currentPassword: '',
-    newPassword: '',
-    confirmPassword: '',
+    currentPassword: "",
+    newPassword: "",
+    confirmPassword: "",
   });
   const [showCurrentPassword, setShowCurrentPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
@@ -28,9 +28,9 @@ export function ChangePasswordModal({
   useEffect(() => {
     if (isOpen) {
       setPasswordForm({
-        currentPassword: '',
-        newPassword: '',
-        confirmPassword: '',
+        currentPassword: "",
+        newPassword: "",
+        confirmPassword: "",
       });
       setShowCurrentPassword(false);
       setShowNewPassword(false);
@@ -45,21 +45,21 @@ export function ChangePasswordModal({
     e.preventDefault();
 
     if (!passwordForm.currentPassword || !passwordForm.newPassword) {
-      toast.error('Please fill in all required password fields');
+      toast.error("Please fill in all required password fields");
       return;
     }
 
     if (passwordForm.newPassword !== passwordForm.confirmPassword) {
-      toast.error('New passwords do not match');
+      toast.error("New passwords do not match");
       return;
     }
 
     setIsSubmitting(true);
 
     try {
-      const response = await fetch('/api/auth/reset-password', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+      const response = await fetch("/api/auth/update-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           current_password: passwordForm.currentPassword,
           password: passwordForm.newPassword,
@@ -69,15 +69,15 @@ export function ChangePasswordModal({
       const data = await response.json();
 
       if (!response.ok) {
-        toast.error(data.error || 'Failed to update password');
+        toast.error(data.error || "Failed to update password");
         return;
       }
 
-      toast.success('Password changed successfully!');
+      toast.success("Password changed successfully!");
       onSuccess?.();
       onClose();
     } catch {
-      toast.error('Something went wrong. Please try again.');
+      toast.error("Something went wrong. Please try again.");
     } finally {
       setIsSubmitting(false);
     }
@@ -103,7 +103,7 @@ export function ChangePasswordModal({
             </label>
             <div className="relative">
               <input
-                type={showCurrentPassword ? 'text' : 'password'}
+                type={showCurrentPassword ? "text" : "password"}
                 required
                 value={passwordForm.currentPassword}
                 onChange={(e) =>
@@ -134,7 +134,7 @@ export function ChangePasswordModal({
             </label>
             <div className="relative">
               <input
-                type={showNewPassword ? 'text' : 'password'}
+                type={showNewPassword ? "text" : "password"}
                 required
                 value={passwordForm.newPassword}
                 onChange={(e) =>
@@ -165,7 +165,7 @@ export function ChangePasswordModal({
             </label>
             <div className="relative">
               <input
-                type={showConfirmPassword ? 'text' : 'password'}
+                type={showConfirmPassword ? "text" : "password"}
                 required
                 value={passwordForm.confirmPassword}
                 onChange={(e) =>
@@ -204,7 +204,7 @@ export function ChangePasswordModal({
               className="inline-flex items-center justify-center gap-2 px-6 py-2 text-xs font-semibold text-white bg-[#0149ff] hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl shadow-xs"
             >
               {isSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
-              {isSubmitting ? 'Updating...' : 'Update Password'}
+              {isSubmitting ? "Updating..." : "Update Password"}
             </button>
           </div>
         </form>

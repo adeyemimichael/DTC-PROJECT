@@ -2,18 +2,75 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, MailCheck } from "lucide-react";
 import { Button } from "@/components/ui";
 import { useAuth } from "@/hooks";
 
 export default function ForgotPasswordPage() {
   const { requestPasswordReset, isLoading } = useAuth();
   const [email, setEmail] = useState("");
+  const [sentToEmail, setSentToEmail] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    await requestPasswordReset(email);
+    const trimmed = email.trim();
+    const res = await requestPasswordReset(trimmed);
+    if (res?.success) {
+      setSentToEmail(trimmed);
+    }
   };
+
+  if (sentToEmail) {
+    return (
+      <div className="max-w-md mx-auto w-full text-center space-y-6">
+        <div className="w-16 h-16 rounded-full bg-blue-50 text-brand-blue flex items-center justify-center mx-auto">
+          <MailCheck className="w-8 h-8" />
+        </div>
+
+        <div>
+          <h1 className="text-3xl sm:text-[2.25rem] font-bold text-gray-900 tracking-tight mb-3">
+            Check Your Email
+          </h1>
+          <p className="text-secondary-600 text-base leading-relaxed">
+            If an account exists for{" "}
+            <span className="font-semibold text-gray-900">{sentToEmail}</span>,
+            we&apos;ve sent a password reset link. Please check your inbox and
+            spam folder.
+          </p>
+        </div>
+
+        <div className="space-y-3 pt-2">
+          <Button
+            type="button"
+            variant="primary"
+            disabled={isLoading}
+            onClick={() => requestPasswordReset(sentToEmail)}
+            className="w-full py-4 rounded-xl text-base font-semibold"
+          >
+            {isLoading ? "Sending..." : "Resend reset link"}
+          </Button>
+
+          <button
+            type="button"
+            onClick={() => setSentToEmail(null)}
+            className="w-full py-2.5 text-sm font-medium text-gray-600 hover:text-gray-900 transition-colors cursor-pointer"
+          >
+            Try a different email address
+          </button>
+        </div>
+
+        <div className="flex justify-center pt-2">
+          <Link
+            href="/user/login"
+            className="flex items-center gap-2 text-sm font-semibold text-gray-700 hover:text-gray-900 transition-colors"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            Back to sign in
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="max-w-md mx-auto w-full">
