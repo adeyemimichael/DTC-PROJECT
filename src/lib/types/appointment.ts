@@ -59,6 +59,11 @@ export interface Appointment {
     date_of_birth?: string;
     gender?: string;
     blood_group?: string;
+    address?: string;
+    next_of_kin_name?: string;
+    next_of_kin_phone?: string;
+    next_of_kin_relationship?: string;
+    status?: string;
     email?: string;
   };
   payments?: {

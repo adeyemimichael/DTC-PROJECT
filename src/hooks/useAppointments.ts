@@ -29,10 +29,28 @@ export function useAppointments(options?: {
   autoFetch?: boolean;
 }) {
   const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [selectedAppointment, setSelectedAppointment] =
+    useState<Appointment | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [isLoadingSelected, setIsLoadingSelected] = useState(false);
   const [isBooking, setIsBooking] = useState(false);
   const [isActing, setIsActing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const attachPassportSignedUrl = useCallback(async (appointment: any) => {
+    const passportPath = appointment?.patient?.passport_url;
+    return {
+      ...appointment,
+      patient: appointment?.patient
+        ? {
+            ...appointment.patient,
+            passport_signed_url: passportPath
+              ? await getSignedUrl("passports", passportPath)
+              : null,
+          }
+        : null,
+    };
+  }, []);
 
   const fetchAppointments = useCallback(async () => {
     setIsLoading(true);
@@ -54,22 +72,7 @@ export function useAppointments(options?: {
 
       // Generate signed URLs for all patient passports simultaneously
       const appointmentsWithSignedUrls = await Promise.all(
-        appointmentsList.map(async (appointment: any) => {
-          // Check if the appointment has a patient object and a passport path
-          const passportPath = appointment.patient?.passport_url;
-
-          return {
-            ...appointment,
-            patient: appointment.patient
-              ? {
-                  ...appointment.patient,
-                  passport_signed_url: passportPath
-                    ? await getSignedUrl("passports", passportPath)
-                    : null,
-                }
-              : null,
-          };
-        }),
+        appointmentsList.map(attachPassportSignedUrl),
       );
 
       setAppointments(appointmentsWithSignedUrls);
@@ -78,7 +81,33 @@ export function useAppointments(options?: {
     } finally {
       setIsLoading(false);
     }
-  }, [options?.patient_id, options?.status, options?.upcoming]);
+  }, [attachPassportSignedUrl, options?.patient_id, options?.status, options?.upcoming]);
+
+  const fetchAppointmentById = useCallback(
+    async (id: string): Promise<Appointment | null> => {
+      setIsLoadingSelected(true);
+      setError(null);
+      try {
+        const response = await fetch(`/api/appointments/${id}`);
+        const result = await response.json();
+
+        if (!response.ok) {
+          throw new Error(result.error || "Failed to fetch appointment");
+        }
+
+        const hydrated = await attachPassportSignedUrl(result.data);
+        setSelectedAppointment(hydrated);
+        return hydrated;
+      } catch (err: any) {
+        setError(err.message || "Failed to fetch appointment");
+        setSelectedAppointment(null);
+        return null;
+      } finally {
+        setIsLoadingSelected(false);
+      }
+    },
+    [attachPassportSignedUrl],
+  );
 
   // Returns available slots across multiple days — used in date pickers
   const fetchAvailableSlotsRange = useCallback(
@@ -213,6 +242,9 @@ export function useAppointments(options?: {
         setAppointments((prev) =>
           prev.map((apt) => (apt.id === id ? { ...apt, ...result.data } : apt)),
         );
+        setSelectedAppointment((prev) =>
+          prev && prev.id === id ? { ...prev, ...result.data } : prev,
+        );
         return { success: true, data: result.data };
       } catch (err: any) {
         return { success: false, error: err.message || "Update failed" };
@@ -308,11 +340,14 @@ export function useAppointments(options?: {
 
   return {
     appointments,
+    selectedAppointment,
     isLoading,
+    isLoadingSelected,
     isBooking,
     isActing,
     error,
     fetchAppointments,
+    fetchAppointmentById,
     fetchAvailableSlotsRange,
     fetchAvailableSlotsForDate,
     bookAppointment,

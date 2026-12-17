@@ -9,7 +9,6 @@ import { AppointmentReasonModal } from "@/components/common/AppointmentReasonMod
 import type { AppointmentReasonMode } from "@/components/common/AppointmentReasonModal";
 import { RescheduleAppointmentModal } from "@/components/common/RescheduleAppointmentModal";
 import { CompleteAppointmentModal } from "@/components/common/CompleteAppointmentModal";
-import { AppointmentDetailsModal } from "@/components/common/AppointmentDetailsModal";
 import { ServiceModal } from "@/components/common/ServiceModal";
 import { AvailabilityScheduleModal } from "@/components/common/AvailabilityScheduleModal";
 import { ChangePasswordModal } from "@/components/common/ChangePasswordModal";
@@ -19,7 +18,6 @@ import { RecordViewerModal } from "@/components/common/RecordViewerModal";
 import { AppointmentModalsContext } from "@/context/AppointmentModalsContext";
 import type {
   AppointmentModalsApi,
-  DetailsModalCallbacks,
   ReasonModalConfig,
 } from "@/context/AppointmentModalsContext";
 import { DoctorSettingsModalsContext } from "@/context/DoctorSettingsModalsContext";
@@ -34,7 +32,6 @@ import type { AppointmentData } from "@/components/common/AppointmentDetailsModa
 import type { Service, ServiceInput } from "@/hooks/useServices";
 import type { DayAvailability } from "@/hooks/useDoctorAvailability";
 import type { MedicalRecordItem } from "@/data/patientsData";
-import { getSignedUrl } from "@/lib/utils/storage";
 
 /** Reusable state holder for a single callback-based action modal. */
 function useActionModal<TAction extends (...args: any[]) => any>() {
@@ -71,22 +68,10 @@ export default function DoctorDashboardLayout({ children }: { children: React.Re
   // reason modal also needs its config (mode, requireReason, entityLabel, warningText)
   const [reasonConfig, setReasonConfig] = useState<ReasonModalConfig>({ mode: 'decline' });
 
-  // ── Details modal ──────────────────────────────────────────────────────────
-  const [detailsAppointment, setDetailsAppointment] = useState<AppointmentData | null>(null);
-  const [detailsCallbacks, setDetailsCallbacks] = useState<DetailsModalCallbacks | null>(null);
-
-  const openDetailsModal = (appointment: AppointmentData, callbacks: DetailsModalCallbacks) => {
-    setDetailsAppointment(appointment);
-    setDetailsCallbacks(callbacks);
-  };  const closeDetailsModal = () => {
-    setDetailsAppointment(null);
-    setDetailsCallbacks(null);
-  };
-
   // ── Context API ────────────────────────────────────────────────────────────
   const modalsApi: AppointmentModalsApi = {
     openBookingModal: () => setIsBookingOpen(true),
-    openDetailsModal,
+    openDetailsModal: () => {},
     openApproveModal: approve.open,
     openReasonModal: (appointment, onConfirm, config, onDone) => {
       setReasonConfig(config);
@@ -131,21 +116,6 @@ export default function DoctorDashboardLayout({ children }: { children: React.Re
   const [messagePatientAvatar, setMessagePatientAvatar] = useState<string | undefined>(undefined);
   const [viewingRecord, setViewingRecord] = useState<MedicalRecordItem | null>(null);
 
-  /** Shared: resolve a  storage path to a signed URL then open RecordViewerModal.
-   *  Signature matches AppointmentDetailsModal's onViewDocument: (bucket, storagePath, title). */
-  async function openDocumentViewer(bucket: string, storagePath: string, title: string) {
-    const url = await getSignedUrl(bucket, storagePath);
-    setViewingRecord({
-      id: storagePath,
-      title: title || 'Medical document',
-      type: 'Clinical Note',
-      date: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
-      details: '',
-      fileType: 'document',
-      fileUrl: url ?? undefined,
-    });
-  }
-
   const patientDetailApi: PatientDetailModalsApi = {
     openAddNoteModal: (patientId, patientName, onSaved) => {
       setAddNotePatientId(patientId);
@@ -183,25 +153,6 @@ export default function DoctorDashboardLayout({ children }: { children: React.Re
           <BookAppointmentModal
             isOpen={isBookingOpen}
             onClose={() => setIsBookingOpen(false)}
-          />
-
-          <AppointmentDetailsModal
-            isOpen={detailsAppointment !== null}
-            onClose={closeDetailsModal}
-            appointment={detailsAppointment}
-            onUpdateAppointment={
-              detailsCallbacks?.onUpdateAppointment ??
-              ((updated) => setDetailsAppointment(updated))
-            }
-            onOpenApprove={detailsCallbacks?.onOpenApprove}
-            onOpenDecline={detailsCallbacks?.onOpenDecline}
-            onOpenCancel={detailsCallbacks?.onOpenCancel}
-            onOpenReschedule={detailsCallbacks?.onOpenReschedule}
-            onOpenComplete={detailsCallbacks?.onOpenComplete}
-            onOpenNoShow={detailsCallbacks?.onOpenNoShow}
-            onViewDocument={detailsCallbacks?.onViewDocument ?? openDocumentViewer}
-            onUpdateMeetingLink={detailsCallbacks?.onUpdateMeetingLink}
-            onAppointmentUpdated={detailsCallbacks?.onAppointmentUpdated}
           />
 
           <ApproveAppointmentModal

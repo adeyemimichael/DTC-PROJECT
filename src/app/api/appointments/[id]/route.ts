@@ -35,7 +35,7 @@ export async function GET(
     const { data: appointment, error: aptError } = await supabase
       .from("appointments")
       .select(
-        "*, services(*), clinician:clinicians!clinician_id(id, full_name, email, phone, passport_url, specialty, default_meeting_link), patient:patients!patient_id(id, full_name, email, phone, date_of_birth, gender, blood_group, passport_url), payments(id, paystack_reference, paystack_access_code, status, amount, created_at)",
+        "*, services(*), clinician:clinicians!clinician_id(id, full_name, email, phone, passport_url, specialty, default_meeting_link), patient:patients!patient_id(id, full_name, email, phone, date_of_birth, gender, blood_group, address, next_of_kin_name, next_of_kin_phone, next_of_kin_relationship, status, passport_url), payments(id, paystack_reference, paystack_access_code, status, amount, created_at)",
       )
       .eq("id", id)
       .single();

@@ -18,8 +18,6 @@ import { useProfile, usePatients, useAppointments } from "@/hooks";
 import type { Appointment } from "@/lib/types/appointment";
 import { Button } from "@/components/ui";
 import { useRouter } from "next/navigation";
-import { useAppointmentModals } from "@/context/AppointmentModalsContext";
-import type { AppointmentData } from "@/components/common/AppointmentDetailsModal";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -91,20 +89,11 @@ function statusDot(status: string): string {
 
 export default function DoctorsOverviewPage() {
   const { profile } = useProfile();
-  const { openApproveModal, openReasonModal, openDetailsModal } = useAppointmentModals();
-  const {
-    patients,
-    isLoadingPatients,
-    fetchPatients,
-  } = usePatients();
+  const { patients, isLoadingPatients, fetchPatients } = usePatients();
 
-  const {
-    appointments,
-    isLoading: isLoadingAppointments,
-    fetchAppointments,
-    approveAppointment,
-    declineAppointment,
-  } = useAppointments({ autoFetch: true });
+  const { appointments, isLoading: isLoadingAppointments } = useAppointments({
+    autoFetch: true,
+  });
 
   const router = useRouter();
 
@@ -114,13 +103,15 @@ export default function DoctorsOverviewPage() {
   }, [fetchPatients]);
 
   // Actual payment records — used for the revenue stat
-  const [payments, setPayments] = useState<Array<{
-    id: string;
-    amount: number | string;
-    status: string;
-    paid_at: string | null;
-    created_at: string;
-  }>>([]);
+  const [payments, setPayments] = useState<
+    Array<{
+      id: string;
+      amount: number | string;
+      status: string;
+      paid_at: string | null;
+      created_at: string;
+    }>
+  >([]);
   const [isLoadingRevenue, setIsLoadingRevenue] = useState(true);
 
   useEffect(() => {
@@ -130,8 +121,10 @@ export default function DoctorsOverviewPage() {
       try {
         const response = await fetch("/api/payments");
         const result = await response.json();
-        if (!response.ok) throw new Error(result.error || "Failed to fetch payments");
-        if (isCurrent) setPayments(Array.isArray(result.data) ? result.data : []);
+        if (!response.ok)
+          throw new Error(result.error || "Failed to fetch payments");
+        if (isCurrent)
+          setPayments(Array.isArray(result.data) ? result.data : []);
       } catch {
         // Revenue falls back to ₦0 on failure — the card still renders
         if (isCurrent) setPayments([]);
@@ -214,97 +207,6 @@ export default function DoctorsOverviewPage() {
     },
     [],
   );
-
-  const toAppointmentData = useCallback(
-    (apt: Appointment): AppointmentData => {
-      const name = getPatientDisplayName(apt);
-      const avatar = getPatientAvatar(apt, name);
-      const pat = (apt.patient || patients.find((p) => p.id === apt.patient_id)) as any;
-
-      const patientAge = pat?.date_of_birth
-        ? Math.floor(
-            (new Date().getTime() - new Date(pat.date_of_birth).getTime()) /
-              (1000 * 60 * 60 * 24 * 365.25),
-          )
-        : "—";
-
-      return {
-        id: apt.id,
-        patientName: name,
-        age: patientAge,
-        gender: pat?.gender || "—",
-        bloodType: pat?.blood_group || "—",
-        avatar,
-        date: formatDateShort(apt.scheduled_at),
-        time: formatTime(apt.scheduled_at),
-        duration: apt.services?.duration_minutes
-          ? `${apt.services.duration_minutes} min`
-          : "30 min",
-        room: "Virtual",
-        patientUploadId: apt.patient_upload_id ?? undefined,
-        isVirtual: Boolean(apt.meeting_link),
-        meetLink: apt.meeting_link ?? undefined,
-        defaultMeetingLink: apt.clinician?.default_meeting_link ?? undefined,
-        type: apt.services?.name ?? "Consultation",
-        patientId: apt.patient_id
-          ? apt.patient_id.slice(0, 8).toUpperCase()
-          : "PATIENT",
-        rawPatientId: apt.patient_id,
-        reason: apt.reason ?? "—",
-        phone: pat?.phone ?? "—",
-        email: pat?.email ?? "—",
-        status: "pending",
-        rawStatus: apt.status,
-        cancellationReason: apt.cancellation_reason ?? undefined,
-        cancelledBy: apt.cancelled_by ?? undefined,
-        scheduledAt: apt.scheduled_at,
-      };
-    },
-    [getPatientDisplayName, getPatientAvatar, patients],
-  );
-
-  // ── Approve / Decline Modals ───────────────────────────────────────────────
-  const handleOpenApprove = (req: Appointment) => {
-    const appointmentData = toAppointmentData(req);
-    openApproveModal(
-      appointmentData,
-      async (id: string, meetingLink: string) => {
-        const result = await approveAppointment(id, meetingLink);
-        if (result.success) await fetchAppointments();
-        return result;
-      },
-      fetchAppointments,
-    );
-  };
-
-  const handleOpenDecline = (req: Appointment) => {
-    const appointmentData = toAppointmentData(req);
-    openReasonModal(
-      appointmentData,
-      async (id, reason) => {
-        const result = await declineAppointment(id, reason);
-        if (result.success) await fetchAppointments();
-        return result;
-      },
-      { mode: 'decline' },
-      fetchAppointments,
-    );
-  };
-
-  const handleOpenDetails = (req: Appointment) => {
-    const appointmentData = toAppointmentData(req);
-    openDetailsModal(appointmentData, {
-      onUpdateAppointment: () => {},
-      onOpenApprove: () => handleOpenApprove(req),
-      onOpenDecline: () => handleOpenDecline(req),
-      onOpenCancel: () => {},
-      onOpenReschedule: () => {},
-      onOpenComplete: () => {},
-      onOpenNoShow: () => {},
-      onUpdateMeetingLink: async () => ({ success: false }),
-      onAppointmentUpdated: fetchAppointments,
-    });
-  };
 
   const isLoading = isLoadingAppointments || isLoadingPatients;
 
@@ -547,9 +449,9 @@ export default function DoctorsOverviewPage() {
                         </span>
                       )}
                       <Link
-                        href="/doctor/appointments"
+                        href={`/doctor/appointments/${apt.id}`}
                         className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors"
-                        title="View in Appointments"
+                        title="View Appointment Details"
                       >
                         <ChevronRight className="w-5 h-5" />
                       </Link>
@@ -588,9 +490,8 @@ export default function DoctorsOverviewPage() {
                 <Inbox className="w-6 h-6" />
               </div>
               <h3 className="text-sm font-semibold text-slate-900">
-               No Activity yet
+                No Activity yet
               </h3>
-             
             </div>
           ) : (
             <div className="space-y-4">
@@ -630,20 +531,15 @@ export default function DoctorsOverviewPage() {
                       </p>
                     )}
 
-                    {/* Actions */}
-                    <div className="flex items-center gap-3 pt-1">
-                      <Button
-                        onClick={() => handleOpenDetails(req)}
-                        className="btn-primary flex-1 py-3 rounded-xl text-sm font-semibold cursor-pointer text-center inline-flex items-center justify-center gap-1.5 shadow-xs"
+                    {/* Action: Navigate to full appointment details */}
+                    <div className="pt-1">
+                      <Link
+                        href={`/doctor/appointments/${req.id}`}
+                        className="btn-primary w-full py-3 rounded-xl text-sm font-semibold cursor-pointer text-center inline-flex items-center justify-center gap-2 shadow-xs"
                       >
-                        View Details
-                      </Button>
-                      <button
-                        onClick={() => handleOpenDecline(req)}
-                        className="flex-1 py-3 rounded-xl bg-gray-100 text-gray-700 text-sm font-semibold hover:bg-gray-200 transition-colors cursor-pointer text-center inline-flex items-center justify-center gap-1.5"
-                      >
-                        Decline
-                      </button>
+                        Review Appointment
+                        <ArrowRight className="w-4 h-4" />
+                      </Link>
                     </div>
                   </div>
                 );

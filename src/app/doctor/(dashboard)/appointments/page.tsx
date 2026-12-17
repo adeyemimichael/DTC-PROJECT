@@ -2,14 +2,14 @@
 
 import React, { useMemo, useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { Calendar, Search, X, FileText, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui";
 import { useProfile } from "@/hooks";
 import { useAppointments } from "@/hooks/useAppointments";
 import { useAppointmentModals } from "@/context/AppointmentModalsContext";
-import type { DetailsModalCallbacks } from "@/context/AppointmentModalsContext";
 import type { AppointmentData } from "@/components/common/AppointmentDetailsModal";
-import type { Appointment } from "@/lib/types/appointment";
+import { toDoctorAppointmentData } from "@/lib/utils/appointmentMapper";
 
 function getGreeting(): string {
   const h = new Date().getHours();
@@ -18,115 +18,15 @@ function getGreeting(): string {
   return "Good evening";
 }
 
-function formatTime(iso: string): string {
-  return new Date(iso).toLocaleTimeString("en-US", {
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: true,
-  });
-}
-
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString("en-US", {
-    weekday: "long",
-    month: "long",
-    day: "numeric",
-    year: "numeric",
-  });
-}
-
-function formatDuration(minutes?: number): string {
-  return minutes ? `${minutes} min` : "30 min";
-}
-
-// Maps the API Appointment shape to the display shape consumed by the UI and modals.
-// patient_profile is the joined patient data returned by the API.
-function toDisplayData(apt: Appointment): AppointmentData {
-  const p = (apt as any).patient || (apt as any).profiles;
-  const patientName = p?.full_name ?? "Patient";
-  const patientAge = p?.date_of_birth
-    ? Math.floor(
-        (new Date().getTime() - new Date(p.date_of_birth).getTime()) /
-          (1000 * 60 * 60 * 24 * 365.25),
-      )
-    : undefined;
-  const avatarUrl =
-    p?.passport_signed_url ??
-    `https://ui-avatars.com/api/?name=${encodeURIComponent(patientName)}&background=f4f4f5&color=374151&size=80`;
-
-  const isPending =
-    apt.status === "pending_approval" || apt.status === "pending";
-
-  const displayStatus: AppointmentData["status"] =
-    apt.status === "completed"
-      ? "completed"
-      : apt.status === "cancelled"
-        ? "cancelled"
-        : apt.status === "declined"
-          ? "declined"
-          : isPending
-            ? "pending"
-            : apt.status === "confirmed"
-              ? "in_progress"
-              : "upcoming";
-
-  return {
-    id: apt.id,
-    patientName,
-    age: patientAge ?? "—",
-    gender: p?.gender ?? "—",
-    bloodType: p?.blood_group ?? "—",
-    avatar: avatarUrl,
-    date: formatDate(apt.scheduled_at),
-    time: formatTime(apt.scheduled_at),
-    duration: formatDuration(apt.services?.duration_minutes),
-    room: "Virtual",
-    patientUploadId: apt.patient_upload_id ?? undefined,
-    isVirtual: Boolean(apt.meeting_link),
-    meetLink: apt.meeting_link ?? undefined,
-    defaultMeetingLink: apt.clinician?.default_meeting_link ?? undefined,
-    type: apt.services?.name ?? "Consultation",
-    patientId: apt.patient_id
-      ? apt.patient_id.slice(0, 8).toUpperCase()
-      : "PATIENT",
-    rawPatientId: apt.patient_id,
-    reason: apt.reason ?? "—",
-    phone: p?.phone ?? "—",
-    email: p?.email ?? "—",
-    status: displayStatus,
-    rawStatus: apt.status,
-    cancellationReason: apt.cancellation_reason ?? undefined,
-    cancelledBy: apt.cancelled_by ?? undefined,
-    scheduledAt: apt.scheduled_at,
-    consultationNotes: apt.completion_note ?? undefined,
-    doctorName: apt.clinician?.full_name ?? "Dr. Stephen Adeyemi",
-    completedDate:
-      apt.status === "completed"
-        ? formatDate(apt.updated_at ?? apt.scheduled_at)
-        : undefined,
-  };
-}
-
 export default function DoctorAppointmentsPage() {
   const { profile } = useProfile();
-  const {
-    openDetailsModal,
-    openApproveModal,
-    openReasonModal,
-    openRescheduleModal,
-    openCompleteModal,
-  } = useAppointmentModals();
+  const { openApproveModal, openReasonModal } = useAppointmentModals();
   const {
     appointments: rawAppointments,
     isLoading,
     fetchAppointments,
     approveAppointment,
     declineAppointment,
-    cancelAppointment,
-    rescheduleAppointment,
-    completeAppointment,
-    updateMeetingLink,
-    markAsMissed,
   } = useAppointments({ autoFetch: true });
 
   const [searchQuery, setSearchQuery] = useState("");
@@ -135,7 +35,7 @@ export default function DoctorAppointmentsPage() {
   >("all");
 
   const appointments = useMemo(
-    () => rawAppointments.map(toDisplayData),
+    () => rawAppointments.map(toDoctorAppointmentData),
     [rawAppointments],
   );
 
@@ -147,62 +47,6 @@ export default function DoctorAppointmentsPage() {
 
   async function handleDecline(id: string, reason: string) {
     return await declineAppointment(id, reason);
-  }
-
-  async function handleCancel(id: string, reason: string) {
-    return await cancelAppointment(id, reason);
-  }
-
-  async function handleReschedule(id: string, scheduledAt: string) {
-    return await rescheduleAppointment(id, scheduledAt);
-  }
-
-  async function handleComplete(id: string, note: string, noteId?: string) {
-    return await completeAppointment(id, note, noteId);
-  }
-
-  async function handleUpdateMeetingLink(id: string, link: string) {
-    const result = await updateMeetingLink(id, link);
-    if (result.success) await fetchAppointments();
-    return result;
-  }
-
-  async function handleMarkMissed(id: string) {
-    return await markAsMissed(id);
-  }
-
-  // ── Open details — passes all callbacks so the layout-level modal can
-  //    proxy action openers back into the same layout-level action modals. ──
-  function openDetails(item: AppointmentData) {
-    // We keep a local ref so the action openers inside the details modal
-    // can close details and open the right action modal.
-    let currentItem = item;
-
-    const callbacks: DetailsModalCallbacks = {
-      onUpdateAppointment: (updated) => { currentItem = updated; },
-      onOpenApprove: () => {
-        openApproveModal(currentItem, handleApprove, fetchAppointments);
-      },
-      onOpenDecline: () => {
-        openReasonModal(currentItem, handleDecline, { mode: 'decline' }, fetchAppointments);
-      },
-      onOpenCancel: () => {
-        openReasonModal(currentItem, handleCancel, { mode: 'cancel' }, fetchAppointments);
-      },
-      onOpenReschedule: () => {
-        openRescheduleModal(currentItem, handleReschedule, fetchAppointments);
-      },
-      onOpenComplete: () => {
-        openCompleteModal(currentItem, handleComplete, fetchAppointments);
-      },
-      onOpenNoShow: () => {
-        openReasonModal(currentItem, (id) => handleMarkMissed(id), { mode: 'noshow' }, fetchAppointments);
-      },
-      onUpdateMeetingLink: handleUpdateMeetingLink,
-      onAppointmentUpdated: fetchAppointments,
-    };
-
-    openDetailsModal(item, callbacks);
   }
 
   // Shortcuts used by the row-level Approve / Decline buttons
@@ -442,12 +286,12 @@ export default function DoctorAppointmentsPage() {
                         >
                           Decline
                         </button>
-                        <button
-                          onClick={() => openDetails(item)}
+                        <Link
+                          href={`/doctor/appointments/${item.id}`}
                           className="px-4 py-2.5 rounded-lg text-primary-gray hover:text-gray-900 text-[15px] font-semibold hover:bg-gray-100 transition-colors cursor-pointer"
                         >
                           Details
-                        </button>
+                        </Link>
                       </>
                     )}
 
@@ -470,12 +314,12 @@ export default function DoctorAppointmentsPage() {
                             Join Call
                           </a>
                         )}
-                        <button
-                          onClick={() => openDetails(item)}
+                        <Link
+                          href={`/doctor/appointments/${item.id}`}
                           className="px-5 py-2.5 rounded-lg bg-[#f3f4f6] text-gray-700 text-[15px] font-normal hover:bg-gray-200 transition-colors cursor-pointer"
                         >
                           Details
-                        </button>
+                        </Link>
                       </>
                     )}
 
@@ -486,13 +330,13 @@ export default function DoctorAppointmentsPage() {
                       <span className="text-[15px] font-normal  text-emerald-600 bg-emerald-50 px-3 py-1.5 rounded-lg">
                         Completed
                       </span>
-                      <button
-                        onClick={() => openDetails(item)}
+                      <Link
+                        href={`/doctor/appointments/${item.id}`}
                         className="px-5 py-2.5 rounded-lg bg-[#e8f0fe] text-primary-blue text-[15px] font-normal  hover:bg-blue-100 transition-colors cursor-pointer flex items-center gap-1.5"
                       >
                         <FileText className="h-4 w-4" />
                         View Notes
-                      </button>
+                      </Link>
                     </>
                   )}
 
@@ -503,12 +347,12 @@ export default function DoctorAppointmentsPage() {
                       <span className="text-[15px] font-normal  text-rose-600 bg-rose-50 px-3 py-1.5 rounded-lg">
                         Cancelled
                       </span>
-                      <button
-                        onClick={() => openDetails(item)}
+                      <Link
+                        href={`/doctor/appointments/${item.id}`}
                         className="px-5 py-2.5 rounded-lg bg-[#f3f4f6] text-gray-700 text-[15px] font-normal hover:bg-gray-200 transition-colors cursor-pointer"
                       >
                         Details
-                      </button>
+                      </Link>
                     </>
                   )}
 
@@ -519,12 +363,12 @@ export default function DoctorAppointmentsPage() {
                       <span className="text-[15px] font-normal  text-gray-600 bg-gray-100 px-3 py-1.5 rounded-lg">
                         Declined
                       </span>
-                      <button
-                        onClick={() => openDetails(item)}
+                      <Link
+                        href={`/doctor/appointments/${item.id}`}
                         className="px-5 py-2.5 rounded-lg bg-[#f3f4f6] text-gray-700 text-[15px] font-semibold hover:bg-gray-200 transition-colors cursor-pointer"
                       >
                         Details
-                      </button>
+                      </Link>
                     </>
                   )}
                 </div>
