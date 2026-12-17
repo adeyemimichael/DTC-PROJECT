@@ -53,14 +53,15 @@ export async function updateSession(request: NextRequest) {
   const isUserRoute = pathname.startsWith("/user");
 
   const isDoctorAuthRoute = pathname === "/doctor/login";
+  const isResetPasswordRoute = pathname.startsWith("/user/reset-password");
   const isUserAuthRoute =
     pathname.startsWith("/user/login") ||
     pathname.startsWith("/user/register") ||
-    pathname.startsWith("/user/forgot-password") ||
-    pathname.startsWith("/user/reset-password");
+    pathname.startsWith("/user/forgot-password");
 
   const isDoctorProtectedRoute = isDoctorRoute && !isDoctorAuthRoute;
-  const isUserProtectedRoute = isUserRoute && !isUserAuthRoute;
+  const isUserProtectedRoute =
+    isUserRoute && !isUserAuthRoute && !isResetPasswordRoute;
 
   // Unauthenticated users trying to access protected routes
   if (!user) {
