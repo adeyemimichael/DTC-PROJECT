@@ -91,7 +91,7 @@ function statusDot(status: string): string {
 
 export default function DoctorsOverviewPage() {
   const { profile } = useProfile();
-  const { openApproveModal, openReasonModal } = useAppointmentModals();
+  const { openApproveModal, openReasonModal, openDetailsModal } = useAppointmentModals();
   const {
     patients,
     isLoadingPatients,
@@ -289,6 +289,21 @@ export default function DoctorsOverviewPage() {
       { mode: 'decline' },
       fetchAppointments,
     );
+  };
+
+  const handleOpenDetails = (req: Appointment) => {
+    const appointmentData = toAppointmentData(req);
+    openDetailsModal(appointmentData, {
+      onUpdateAppointment: () => {},
+      onOpenApprove: () => handleOpenApprove(req),
+      onOpenDecline: () => handleOpenDecline(req),
+      onOpenCancel: () => {},
+      onOpenReschedule: () => {},
+      onOpenComplete: () => {},
+      onOpenNoShow: () => {},
+      onUpdateMeetingLink: async () => ({ success: false }),
+      onAppointmentUpdated: fetchAppointments,
+    });
   };
 
   const isLoading = isLoadingAppointments || isLoadingPatients;
@@ -618,10 +633,10 @@ export default function DoctorsOverviewPage() {
                     {/* Actions */}
                     <div className="flex items-center gap-3 pt-1">
                       <Button
-                        onClick={() => handleOpenApprove(req)}
+                        onClick={() => handleOpenDetails(req)}
                         className="btn-primary flex-1 py-3 rounded-xl text-sm font-semibold cursor-pointer text-center inline-flex items-center justify-center gap-1.5 shadow-xs"
                       >
-                        Approve
+                        View Details
                       </Button>
                       <button
                         onClick={() => handleOpenDecline(req)}
