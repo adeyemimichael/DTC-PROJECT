@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { useAppointments } from '@/hooks';
 import { useAppointmentModals } from '@/context/AppointmentModalsContext';
-import type { AppointmentData } from '@/components/common/AppointmentDetailsModal';
+import { toPatientAppointmentData } from '@/lib/utils/appointmentMapper';
 import type { Appointment } from '@/lib/types/appointment';
 
 /** Format a price number with the service's real currency */
@@ -121,45 +121,6 @@ export function NextAppointmentCard() {
   const currency     = next.services?.currency || 'NGN';
   const durationMins = next.services?.duration_minutes ?? next.services?.duration ?? 30;
 
-  // Maps the raw API Appointment to the display shape consumed by the
-  // shared CancelAppointmentModal (rendered once at the layout level).
-  function toCancelData(app: Appointment): AppointmentData {
-    return {
-      id: app.id,
-      patientName: app.clinician?.full_name ?? 'Assigned Clinician',
-      age: '—',
-      gender: '—',
-      bloodType: '—',
-      avatar: '',
-      date: new Date(app.scheduled_at).toLocaleDateString('en-US', {
-        weekday: 'long',
-        month: 'long',
-        day: 'numeric',
-        year: 'numeric',
-      }),
-      time: new Date(app.scheduled_at).toLocaleTimeString('en-US', {
-        hour: '2-digit',
-        minute: '2-digit',
-      }),
-      duration: app.services?.duration_minutes
-        ? `${app.services.duration_minutes} min`
-        : '30 min',
-      room: 'Virtual',
-      isVirtual: Boolean(app.meeting_link),
-      meetLink: app.meeting_link ?? undefined,
-      type: app.services?.name ?? 'Consultation',
-      patientId: app.patient_id
-        ? app.patient_id.slice(0, 8).toUpperCase()
-        : 'PATIENT',
-      rawPatientId: app.patient_id,
-      reason: app.reason ?? '—',
-      phone: '—',
-      email: '—',
-      status: 'upcoming',
-      rawStatus: app.status,
-    };
-  }
-
   async function handleCancel(id: string, reason: string) {
     return await cancelAppointment(id, reason.trim() || undefined);
   }
@@ -204,7 +165,7 @@ export function NextAppointmentCard() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Link href="/user/appointments">
+          <Link href={`/user/appointments/${next.id}`}>
             <Button
               variant="secondary"
               size="sm"
@@ -219,7 +180,7 @@ export function NextAppointmentCard() {
             size="sm"
             onClick={() =>
               openReasonModal(
-                toCancelData(next),
+                toPatientAppointmentData(next),
                 handleCancel,
                 {
                   mode: 'cancel',

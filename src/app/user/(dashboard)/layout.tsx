@@ -5,8 +5,6 @@ import { Sidebar } from "@/components/layout/Sidebar";
 import { DashboardHeader } from "@/components/layout/DashboardHeader";
 import { BookAppointmentModal } from "@/components/common/BookAppointmentModal";
 import { AppointmentReasonModal } from "@/components/common/AppointmentReasonModal";
-import type { AppointmentReasonMode } from "@/components/common/AppointmentReasonModal";
-import { AppointmentDetailsModal } from "@/components/common/AppointmentDetailsModal";
 import { ChangePasswordModal } from "@/components/common/ChangePasswordModal";
 import { DeleteAccountModal } from "@/components/common/DeleteAccountModal";
 import { InitialVitalsModal } from "@/components/common/InitialVitalsModal";
@@ -47,18 +45,10 @@ export default function UserDashboardLayout({ children }: { children: React.Reac
     setReasonOnDone(null);
   };
 
-  // ── Details modal (patient read-only view) 
-  const [detailsAppointment, setDetailsAppointment] = useState<AppointmentData | null>(null);
-  const [detailsCallbacks, setDetailsCallbacks] = useState<(() => void) | null>(null);
-
-  // Booking, cancel and details are used on the user side. The rest are noops.
+  // Booking and cancel are used on the user side. The rest are noops.
   const modalsApi: AppointmentModalsApi = {
     openBookingModal: () => setIsBookingOpen(true),
-    openDetailsModal: (appointment, callbacks) => {
-      setDetailsAppointment(appointment);
-      // Only the refresh callback matters for the read-only patient view.
-      setDetailsCallbacks(() => callbacks.onAppointmentUpdated ?? null);
-    },
+    openDetailsModal: () => {},
     openApproveModal: () => {},
     openReasonModal: (appointment, onConfirm, config, onDone) => {
       setReasonAppointment(appointment);
@@ -128,18 +118,6 @@ export default function UserDashboardLayout({ children }: { children: React.Reac
             requireReason={reasonConfig.requireReason}
             entityLabel={reasonConfig.entityLabel}
             warningText={reasonConfig.warningText}
-          />
-
-          {/* Appointment details — patient view (no doctor management actions) */}
-          <AppointmentDetailsModal
-            isOpen={detailsAppointment !== null}
-            onClose={() => {
-              setDetailsAppointment(null);
-              setDetailsCallbacks(null);
-            }}
-            appointment={detailsAppointment}
-            variant="patient"
-            onAppointmentUpdated={detailsCallbacks ?? undefined}
           />
 
           {/* Settings modals */}
