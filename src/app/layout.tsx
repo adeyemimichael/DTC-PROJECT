@@ -41,8 +41,63 @@ const mont = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "Durom's Touch Clinic",
-  description: "Healthcare without hassle",
+  title: {
+    default: "Durom's Touch Clinic — Online Healthcare in Nigeria",
+    template: "%s | Durom's Touch Clinic",
+  },
+  description:
+    "Book online consultations with a qualified doctor from anywhere in Nigeria. Fast appointments, secure medical records, and telehealth video calls — all in one place.",
+  keywords: [
+    "online doctor Nigeria",
+    "book doctor appointment online",
+    "telehealth Nigeria",
+    "virtual consultation Nigeria",
+    "Durom Touch Clinic",
+    "online clinic Lagos",
+    "medical consultation online",
+  ],
+  authors: [{ name: "Durom's Touch Clinic", url: "https://www.duromstouchclinic.com" }],
+  creator: "Durom's Touch Clinic",
+  metadataBase: new URL("https://www.duromstouchclinic.com"),
+  alternates: {
+    canonical: "/",
+  },
+  openGraph: {
+    type: "website",
+    locale: "en_NG",
+    url: "https://www.duromstouchclinic.com",
+    siteName: "Durom's Touch Clinic",
+    title: "Durom's Touch Clinic — Online Healthcare in Nigeria",
+    description:
+      "Book online consultations with a qualified doctor from anywhere in Nigeria. Fast appointments, secure records, and telehealth video calls.",
+    images: [
+      {
+        url: "/images/logo.png",
+        width: 1200,
+        height: 630,
+        alt: "Durom's Touch Clinic",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Durom's Touch Clinic — Online Healthcare in Nigeria",
+    description:
+      "Book online consultations with a qualified doctor from anywhere in Nigeria.",
+    images: ["/images/logo.png"],
+  },
+  icons: {
+    icon: "/images/logo.png",
+    apple: "/images/logo.png",
+  },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+    },
+  },
 };
 
 export default function RootLayout({
