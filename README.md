@@ -1,280 +1,84 @@
-# Durom Frontend
+# Durom's Touch Clinic (DTC Telemedicine)
 
-A modern, production-ready Next.js frontend application with comprehensive design system and structured project organization.
+A full-stack telemedicine web application built with Next.js App Router, Supabase, Paystack, and Resend, featuring separate portals for patients (`/user/*`) and clinicians/admins (`/doctor/*`).
 
-## 🚀 Quick Start
+## Tech Stack
 
-### Prerequisites
-- Node.js 18+
-- npm or yarn
+- **Framework:** Next.js 16 (App Router), React 19, TypeScript
+- **Styling:** Tailwind CSS v4
+- **Backend & Database:** Next.js Route Handlers, Supabase (Auth, Postgres with RLS, private Storage buckets)
+- **Payments:** Paystack (registration activation & consultation checkout + verification)
+- **Email & Calendar:** Resend (`resend`) with RFC 5545 `.ics` calendar invitations & cancellations
 
-### Installation
+## Key Features
+
+- **Patient Portal (`/user/*`)**
+  - Registration with Paystack activation checkout (Card / Bank Transfer) and payment recovery flow
+  - Supabase SSR authentication, login redirect preservation, and password reset (`/user/forgot-password` → `/api/auth/confirm` → `/user/reset-password`)
+  - Consultation booking with clinician availability slot checks and dedicated appointment detail pages (`/user/appointments/[id]`)
+  - Vitals tracking, clinical notes/records, private patient uploads, payment history, notifications center, profile settings, and support form (`/api/support`)
+
+- **Doctor / Admin Portal (`/doctor/*`)**
+  - Overview dashboard with today's schedule, pending requests, patient count, and monthly revenue
+  - Appointment management (`/doctor/appointments` & `/doctor/appointments/[id]`) to review patient vitals/records before approving with a meeting link, declining, rescheduling, marking missed, cancelling, or completing consultations with clinical notes
+  - Patient roster & profiles (`/doctor/patients/[id]`), services & availability configuration, revenue tracking, notifications, and profile settings
+
+## Getting Started
+
+### 1. Install dependencies
 
 ```bash
-# Install dependencies
 npm install
-
-# Create environment file
-cp .env.example .env.local
-
-# Start development server
-npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) to view the application.
+### 2. Configure environment variables
 
-## 📁 Project Structure
-
-```
-durom-frontend/
-├── app/                    # Next.js App Router
-├── components/             # Reusable React components
-│   ├── ui/                # UI primitives
-│   ├── layout/            # Layout components
-│   └── common/            # Business components
-├── lib/                   # Utilities and helpers
-│   ├── utils/             # Helper functions
-│   ├── types/             # TypeScript interfaces
-│   └── constants/         # Application constants
-├── hooks/                 # Custom React hooks
-├── styles/                # Global styles
-├── config/                # Configuration
-└── public/                # Static assets
-```
-
-See [PROJECT_STRUCTURE.md](./PROJECT_STRUCTURE.md) for detailed information.
-
-## 🎨 Design System
-
-### Tailwind CSS with Custom Theme
-
-This project uses Tailwind CSS v4 with an extensive custom theme including:
-
-- **Color Palette**: Primary, Secondary, Accent, Success, Warning, Error colors
-- **Typography**: Display, Heading, Body, Label, Caption text styles
-- **Spacing**: Consistent spacing scale (xs, sm, md, lg, xl, 2xl, 3xl, 4xl)
-- **Components**: Pre-built button, card, input, badge styles
-- **Utilities**: Layout, text, shadow utilities
-
-### Quick Examples
-
-```html
-<!-- Primary Button -->
-<button class="btn-primary">Click me</button>
-
-<!-- Card Component -->
-<div class="card">
-  <h3 class="text-heading-md mb-md">Title</h3>
-  <p class="text-body-sm text-secondary-600">Content</p>
-</div>
-
-<!-- Input Field -->
-<input type="text" class="input" placeholder="Enter text..." />
-
-<!-- Badge -->
-<span class="badge-success">Active</span>
-```
-
-See [DESIGN_GUIDE.md](./DESIGN_GUIDE.md) for comprehensive design documentation.
-
-## 📚 Available Scripts
-
-```bash
-# Development
-npm run dev          # Start dev server
-npm run dev -- -p 3001  # Start on port 3001
-
-# Production
-npm run build        # Build for production
-npm start            # Start production server
-
-# Linting
-npm run lint         # Run ESLint
-```
-
-## 🛠️ Configuration
-
-### Environment Variables
-
-Create a `.env.local` file based on `.env.example`:
+Create `.env.local` in the project root:
 
 ```env
-NEXT_PUBLIC_API_BASE_URL=http://localhost:3001/api
-NEXT_PUBLIC_APP_ENV=development
+NEXT_PUBLIC_SUPABASE_URL=your_supabase_project_url
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=your_supabase_publishable_key
+SUPABASE_SECRET_KEY=your_supabase_secret_key
+NEXT_PUBLIC_APP_URL=http://localhost:3000
+
+PAYSTACK_SECRET_KEY=your_paystack_secret_key
+
+RESEND_API_KEY=your_resend_api_key
+RESEND_FROM_EMAIL=your_resend_from_email
+SUPPORT_EMAIL=your_support_email
+
 ```
 
-### TypeScript Paths
+### 3. Database setup
 
-Clean imports using path aliases:
+Run [dtc_full_setup.sql](./dtc_full_setup.sql) in the Supabase SQL Editor to create tables, triggers, RLS policies, and private storage buckets (`passports`, `patient-uploads`, `medical-documents`, `avatars`).
 
-```typescript
-import { Button } from '@/components/ui';
-import { cn } from '@/lib/utils';
-import { ROUTES } from '@/lib/constants';
-```
+In **Supabase Dashboard → Authentication → URL Configuration**, set your Site URL and add `<APP_URL>/api/auth/confirm` to **Redirect URLs** for password recovery.
 
-## 📦 Dependencies
-
-### Production
-- **next** - React framework
-- **react** - UI library
-- **react-dom** - React DOM
-- **tailwindcss** - Utility-first CSS
-
-### Development
-- **typescript** - Type safety
-- **eslint** - Code linting
-- **@tailwindcss/postcss** - Tailwind PostCSS
-
-## 🏗️ Component Development
-
-### Creating a New UI Component
-
-```typescript
-// components/ui/Button.tsx
-import { cn } from '@/lib/utils';
-
-interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: 'primary' | 'secondary' | 'outline';
-  size?: 'sm' | 'md' | 'lg';
-}
-
-export function Button({ 
-  variant = 'primary', 
-  size = 'md',
-  className,
-  ...props 
-}: ButtonProps) {
-  return (
-    <button
-      className={cn(
-        'btn',
-        `btn-${variant}`,
-        `btn-${size}`,
-        className
-      )}
-      {...props}
-    />
-  );
-}
-```
-
-### Using Components
-
-```typescript
-// app/page.tsx
-import { Button } from '@/components/ui';
-
-export default function Home() {
-  return (
-    <Button variant="primary" size="lg">
-      Get Started
-    </Button>
-  );
-}
-```
-
-## 🎯 Design Principles
-
-1. **Consistency** - Use predefined components and design tokens
-2. **Accessibility** - Follow semantic HTML and WCAG guidelines
-3. **Performance** - Optimize images, code splitting, lazy loading
-4. **Maintainability** - Clear structure, reusable components
-5. **Scalability** - Modular organization for future growth
-
-## 📖 Documentation
-
-- [DESIGN_GUIDE.md](./DESIGN_GUIDE.md) - Comprehensive design system documentation
-- [PROJECT_STRUCTURE.md](./PROJECT_STRUCTURE.md) - Project structure and organization guide
-- [Tailwind CSS Docs](https://tailwindcss.com/docs) - Official Tailwind documentation
-- [Next.js Docs](https://nextjs.org/docs) - Official Next.js documentation
-
-## 🚢 Deployment
-
-### Vercel (Recommended)
+### 4. Run the app
 
 ```bash
-# Deploy with Vercel CLI
-vercel
+npm run dev      # Start development server at http://localhost:3000
+npm run build    # Production build
+npm start        # Start production server
+npm run lint     # Run ESLint
 ```
 
-### Manual Deployment
+## Project Structure
 
-```bash
-# Build the project
-npm run build
-
-# Start the production server
-npm start
+```text
+├── dtc_full_setup.sql          # Supabase schema, triggers, RLS policies & storage buckets
+└── src/
+    ├── app/
+    │   ├── api/                # Route handlers (auth, appointments, payments, patients, support, etc.)
+    │   ├── user/               # Patient auth & dashboard pages
+    │   └── doctor/             # Doctor/admin auth & dashboard pages
+    ├── components/             # UI primitives, layout, navigation & shared modals
+    ├── context/                # Modal context providers
+    ├── hooks/                  # Data-fetching & mutation hooks
+    └── lib/
+        ├── services/           # Business logic (registration, appointments, paystack, email, calendar, notifications)
+        ├── supabase/           # SSR, browser, admin clients & session proxy
+        ├── types/              # Shared TypeScript types
+        └── utils/              # Validation, formatting, storage signing & redirect helpers
 ```
-
-## 📝 Best Practices
-
-### Component Structure
-```typescript
-// ✅ Good - Clear, typed, reusable
-function Card({ title, children }: CardProps) {
-  return (
-    <div className="card">
-      <h3 className="text-heading-sm">{title}</h3>
-      {children}
-    </div>
-  );
-}
-
-// ❌ Avoid - Inline styles, unclear props
-function Card(props) {
-  return <div style={{ padding: '16px' }}>{props.children}</div>;
-}
-```
-
-### Styling
-```typescript
-// ✅ Use Tailwind classes
-<button className="btn btn-primary">Submit</button>
-
-// ❌ Avoid inline styles
-<button style={{ background: 'blue', padding: '8px' }}>Submit</button>
-```
-
-### Imports
-```typescript
-// ✅ Use path aliases
-import { Button } from '@/components/ui';
-
-// ❌ Relative paths
-import { Button } from '../../../components/ui';
-```
-
-## 🐛 Troubleshooting
-
-### Tailwind classes not applying
-- Ensure styles are imported in globals.css
-- Check tailwind.config.ts content paths
-- Clear `.next` folder and rebuild
-
-### Type errors
-- Run `npm run lint` to check TypeScript
-- Ensure proper types in lib/types/index.ts
-
-### Styling issues
-- Check Design Guide for proper class names
-- Use `cn()` utility for conditional classes
-
-## 📞 Support
-
-For issues or questions:
-1. Check [DESIGN_GUIDE.md](./DESIGN_GUIDE.md) and [PROJECT_STRUCTURE.md](./PROJECT_STRUCTURE.md)
-2. Review Tailwind CSS documentation
-3. Check Next.js documentation
-4. Open an issue in the repository
-
-## 📄 License
-
-This project is private and proprietary.
-
----
-
-**Last Updated:** June 4, 2026
-**Version:** 0.1.0
-
