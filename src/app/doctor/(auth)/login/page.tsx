@@ -1,13 +1,20 @@
 'use client';
 
-import React, { useState } from "react";
+import React, { Suspense, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Eye, EyeOff } from "lucide-react";
+import { sanitizePortalRedirect } from "@/lib/utils/redirect";
 
-export default function DoctorLoginPage() {
+function DoctorLoginForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const redirectTo = sanitizePortalRedirect(
+    searchParams.get("next"),
+    "/doctor/",
+    "/doctor/doctors-overview",
+  );
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -34,7 +41,8 @@ export default function DoctorLoginPage() {
         throw new Error(data.error || "Invalid email or password. Please try again.");
       }
 
-      router.push("/doctor/doctors-overview");
+      router.push(redirectTo);
+      router.refresh();
     } catch (err: any) {
       setError(err.message || "Invalid email or password. Please try again.");
     } finally {
@@ -205,5 +213,13 @@ export default function DoctorLoginPage() {
         </div>
       </main>
     </div>
+  );
+}
+
+export default function DoctorLoginPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-white" />}>
+      <DoctorLoginForm />
+    </Suspense>
   );
 }

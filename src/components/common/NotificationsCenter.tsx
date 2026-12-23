@@ -113,7 +113,10 @@ function getNotificationMeta(
       return {
         icon: <Calendar className="h-4 w-4 text-primary-gray" />,
         actionLabel: 'View appointment',
-        href: `${basePrefix}/appointments`,
+        href:
+          note.related_table === 'appointments' && note.related_id
+            ? `${basePrefix}/appointments/${note.related_id}`
+            : `${basePrefix}/appointments`,
       };
 
     case 'new_document':
@@ -127,7 +130,12 @@ function getNotificationMeta(
       return {
         icon: <FileText className="h-4 w-4 text-primary-gray" />,
         actionLabel: isDoctor ? 'View patient uploads' : 'View uploads',
-        href: isDoctor ? '/doctor/patients' : '/user/my-uploads',
+        href:
+          note.related_table === 'appointments' && note.related_id
+            ? `${basePrefix}/appointments/${note.related_id}`
+            : isDoctor
+              ? '/doctor/patients'
+              : '/user/my-uploads',
       };
 
     case 'payment_success':

@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { sanitizePortalRedirect } from "@/lib/utils/redirect";
 
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({
@@ -68,22 +69,28 @@ export async function updateSession(request: NextRequest) {
     if (isDoctorProtectedRoute) {
       const url = request.nextUrl.clone();
       url.pathname = "/doctor/login";
+      url.search = "";
+      url.searchParams.set("next", `${pathname}${request.nextUrl.search}`);
       return NextResponse.redirect(url);
     }
     if (isUserProtectedRoute) {
       const url = request.nextUrl.clone();
       url.pathname = "/user/login";
+      url.search = "";
+      url.searchParams.set("next", `${pathname}${request.nextUrl.search}`);
       return NextResponse.redirect(url);
     }
   }
 
   // Authenticated users
   if (user) {
-    // If they are on an auth route, redirect to their dashboard
+    // If they are on an auth route, redirect to their intended destination or dashboard
     if (isDoctorAuthRoute || isUserAuthRoute) {
-      const url = request.nextUrl.clone();
-      url.pathname = isAdmin ? "/doctor/doctors-overview" : "/user/overview";
-      return NextResponse.redirect(url);
+      const nextParam = request.nextUrl.searchParams.get("next");
+      const targetPath = isAdmin
+        ? sanitizePortalRedirect(nextParam, "/doctor/", "/doctor/doctors-overview")
+        : sanitizePortalRedirect(nextParam, "/user/", "/user/overview");
+      return NextResponse.redirect(new URL(targetPath, request.url));
     }
 
     // RBAC: Admin on patient route -> redirect to doctor dashboard

@@ -6,7 +6,9 @@ const resend = resendApiKey ? new Resend(resendApiKey) : null;
 const DEFAULT_FROM =
   process.env.RESEND_FROM_EMAIL || "DTC Telemedicine <onboarding@resend.dev>";
 const SUPPORT_EMAIL = process.env.SUPPORT_EMAIL || "duromtouchclinic@gmail.com";
-const APP_URL = process.env.NEXT_PUBLIC_APP_URL;
+const APP_URL = (
+  process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"
+).replace(/\/+$/, "");
 
 function escapeHtml(value: string): string {
   return value
@@ -120,7 +122,9 @@ export async function sendAppointmentConfirmedEmails(params: {
   const formattedDate = formatDateDisplay(params.scheduledAt);
   const docName = params.doctorName || "Doctor";
   const patName = params.patientName || "Patient";
-  const meetLink = params.meetingLink || `${APP_URL}/user/appointments`;
+  const patientAppointmentUrl = `${APP_URL}/user/appointments/${params.appointmentId}`;
+  const doctorAppointmentUrl = `${APP_URL}/doctor/appointments/${params.appointmentId}`;
+  const meetLink = params.meetingLink || patientAppointmentUrl;
 
   // Generate .ics attachment
   const icsString = generateAppointmentIcs({
@@ -156,13 +160,18 @@ export async function sendAppointmentConfirmedEmails(params: {
           <p style="margin: 0 0 6px 0;"><strong>Date & Time:</strong> ${formattedDate}</p>
           <p style="margin: 0 0 6px 0;"><strong>Clinician:</strong> Dr. ${docName}</p>
           ${params.serviceName ? `<p style="margin: 0 0 6px 0;"><strong>Service:</strong> ${params.serviceName}</p>` : ""}
-          <p style="margin: 0;"><strong>Location:</strong> Online Video Call</p>
+          <p style="margin: 0 0 6px 0;"><strong>Location:</strong> Online Video Call</p>
+          <p style="margin: 0;"><strong>Meeting Link:</strong> ${
+            params.meetingLink
+              ? `<a href="${escapeHtml(params.meetingLink)}">${escapeHtml(params.meetingLink)}</a>`
+              : `<a href="${patientAppointmentUrl}">Available in appointment details</a>`
+          }</p>
         </div>
 
         <p>A calendar invitation file (<strong>.ics</strong>) is attached to this email. You can open it to automatically add this consultation and reminder to Google Calendar, Apple Calendar, or Outlook.</p>
       `,
-      ctaText: "Join Video Call",
-      ctaUrl: meetLink,
+      ctaText: "View Appointment Details",
+      ctaUrl: patientAppointmentUrl,
     });
 
     const { error: patError } = await resend.emails.send(
@@ -203,8 +212,8 @@ export async function sendAppointmentConfirmedEmails(params: {
 
         <p>The calendar event file (<strong>.ics</strong>) is attached so you can sync it directly with your calendar schedule.</p>
       `,
-      ctaText: "Open Doctor Dashboard",
-      ctaUrl: `${APP_URL}/doctor/appointments`,
+      ctaText: "View Appointment Details",
+      ctaUrl: doctorAppointmentUrl,
     });
 
     const { error: docError } = await resend.emails.send(
@@ -286,8 +295,8 @@ export async function sendAppointmentCancelledEmails(params: {
 
         <p>The attached calendar file will update your calendar to remove or strike off this event.</p>
       `,
-      ctaText: "Book New Consultation",
-      ctaUrl: `${APP_URL}/user/appointments`,
+      ctaText: "View Appointment Details",
+      ctaUrl: `${APP_URL}/user/appointments/${params.appointmentId}`,
     });
 
     await resend.emails.send(
@@ -318,8 +327,8 @@ export async function sendAppointmentCancelledEmails(params: {
 
         <p>Your schedule has been freed up.</p>
       `,
-      ctaText: "View Appointments",
-      ctaUrl: `${APP_URL}/doctor/appointments`,
+      ctaText: "View Appointment Details",
+      ctaUrl: `${APP_URL}/doctor/appointments/${params.appointmentId}`,
     });
 
     await resend.emails.send(
@@ -371,8 +380,8 @@ export async function sendAppointmentDeclinedEmail(params: {
 
       <p>You can choose an alternative time or request another available clinician on the portal.</p>
     `,
-    ctaText: "Reschedule / Choose Another Time",
-    ctaUrl: `${APP_URL}/user/appointments`,
+    ctaText: "View Appointment Details",
+    ctaUrl: `${APP_URL}/user/appointments/${params.appointmentId}`,
   });
 
   await resend.emails.send(
@@ -410,10 +419,10 @@ export async function sendAppointmentCompletedEmail(params: {
     contentHtml: `
       <p>Hello <strong>${patName}</strong>,</p>
       <p>Thank you for completing your consultation with <strong>${docName}</strong>.</p>
-      <p>Your clinical notes, care recommendations, and any associated documents are now available in your personal Medical Records section.</p>
+      <p>Your clinical notes, consultation summary, and any associated medical records for this visit are now available on your appointment details page.</p>
     `,
-    ctaText: "View Clinical Notes",
-    ctaUrl: `${APP_URL}/user/medical-info`,
+    ctaText: "View Appointment Details",
+    ctaUrl: `${APP_URL}/user/appointments/${params.appointmentId}`,
   });
 
   const { error } = await resend.emails.send(
